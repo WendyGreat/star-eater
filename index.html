@@ -1,0 +1,3326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>STAR EATER · 噬星者 — Solar System Defense</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23090d18'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23ffb347'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='8.5' fill='none' stroke='%23ffd479' stroke-width='3' transform='rotate(-18 32 32)'/%3E%3C/svg%3E">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000000;
+    font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#e8ecf6;user-select:none;-webkit-user-select:none;touch-action:none}
+  #bgStill{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;border:0;
+    z-index:0;opacity:0;transition:opacity .6s;pointer-events:none}
+  #bgStill.on{opacity:1}
+  #bgFrame{position:fixed;inset:0;width:100%;height:100%;border:0;
+    background:#000000;pointer-events:none;z-index:1;opacity:0;transition:opacity .8s,transform .5s;transform-origin:50% 50%;-webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 46%,rgba(0,0,0,0) 76%);mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 46%,rgba(0,0,0,0) 76%)}
+  #bgFrame.on{opacity:1}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:2}
+  /* 暂停时把操作权让给背景原图：可以按住拖动旋转星球、滚轮缩放 */
+  body.paused #game{pointer-events:none}
+  body.paused #bgFrame{pointer-events:auto;cursor:grab}
+  body.paused #bgFrame:active{cursor:grabbing}
+  #btnReset{display:none}
+  body.paused #btnReset{display:block}
+
+  /* ---------- 通用面板 ---------- */
+  .panel{position:fixed;background:rgba(10,14,28,.72);border:1px solid rgba(120,150,255,.18);
+    border-radius:16px;box-shadow:0 8px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:6}
+  .hide{display:none!important}
+
+  /* ---------- 左上状态栏 ---------- */
+  #statusPanel{top:16px;left:16px;width:262px;padding:14px 16px 12px}
+  .sp-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+  .sp-name{font-size:21px;font-weight:800;letter-spacing:2px;
+    text-shadow:0 0 18px rgba(140,170,255,.75)}
+  .sp-idx{font-size:11px;letter-spacing:1px;color:#8b9bc4}
+  .sp-lives{display:flex;gap:6px;margin-bottom:10px}
+  .life{width:16px;height:16px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffe6a8,#ff9f43 60%,#a34a12);
+    box-shadow:0 0 10px rgba(255,160,70,.75);transition:.25s}
+  .life.gone{background:rgba(255,255,255,.07);box-shadow:none;transform:scale(.7)}
+  .sp-stageRow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+  .sp-stage{font-size:14px;font-weight:700;color:#cfe0ff;letter-spacing:1px}
+  .sp-stage b{color:#ffd479}
+  .sp-lv{font-size:11px;color:#7f8fb8;font-variant-numeric:tabular-nums}
+  .sp-bar{height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:10px}
+  .sp-bar i{display:block;height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,#5ea8ff,#9d7bff,#ffd479);transition:width .3s ease-out}
+  .sp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+  .sp-stats div{background:rgba(255,255,255,.04);border-radius:9px;padding:6px 4px;text-align:center}
+  .sp-stats b{display:block;font-size:16px;font-variant-numeric:tabular-nums;color:#fff}
+  .sp-stats span{font-size:10px;color:#7f8fb8;letter-spacing:1px}
+  .sp-wave{font-size:11px;color:#93a4cd;letter-spacing:1px;display:flex;justify-content:space-between}
+  .sp-wave b{color:#ffd479;font-size:13px}
+
+  /* ---------- 顶部波次提示 ---------- */
+  #waveTip{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:6;
+    padding:8px 22px;border-radius:999px;background:rgba(12,18,36,.78);
+    border:1px solid rgba(140,170,255,.22);font-size:13px;letter-spacing:1px;
+    white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none;
+    box-shadow:0 6px 30px rgba(0,0,0,.5)}
+  #waveTip.on{opacity:1}
+  #waveTip b{color:#ffd479}
+  #waveTip .count{color:#6fe3ff;font-variant-numeric:tabular-nums}
+
+  /* ---------- 底部控制坞 ---------- */
+  #dock{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;padding:9px 11px;z-index:7}
+  .dockBtn{appearance:none;border:1px solid rgba(140,170,255,.2);background:rgba(255,255,255,.05);
+    color:#dbe4f7;font-size:12.5px;letter-spacing:1px;padding:8px 14px;border-radius:10px;
+    cursor:pointer;transition:.18s;font-family:inherit;white-space:nowrap}
+  .dockBtn:hover{background:rgba(140,170,255,.18);border-color:rgba(140,170,255,.45);
+    box-shadow:0 0 18px rgba(120,150,255,.28)}
+  .dockBtn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+  .dockBtn.primary{background:linear-gradient(180deg,rgba(255,212,121,.22),rgba(255,160,60,.12));
+    border-color:rgba(255,200,110,.45);color:#ffe6b0}
+  .dockBtn.active{background:rgba(111,227,255,.16);border-color:rgba(111,227,255,.5);color:#bff2ff}
+
+  /* ---------- 左下技能栏 ---------- */
+  #abilityBar{position:fixed;left:16px;bottom:18px;display:flex;gap:9px;z-index:6}
+  html.lang-en .ab{width:auto;min-width:76px;padding:0 11px;letter-spacing:.6px}
+  html.lang-en .ab .k{font-size:9.5px;letter-spacing:.3px;white-space:nowrap}
+  .ab{width:64px;height:64px;border-radius:14px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;font-size:11px;letter-spacing:1px;
+    background:rgba(10,14,28,.72);border:1px solid rgba(120,150,255,.18);
+    backdrop-filter:blur(10px);position:relative;overflow:hidden;color:#c9d6f2}
+  .ab .k{font-size:9px;color:#7f8fb8}
+  .ab.ready{border-color:rgba(255,212,121,.5);box-shadow:0 0 22px rgba(255,190,90,.28)}
+  .ab.locked{opacity:.42}
+  .ab .cd{position:absolute;inset:0;background:rgba(4,6,14,.78);transform-origin:bottom;
+    transition:transform .1s linear}
+
+  /* ---------- 摄像头小窗 ---------- */
+  #camWrap{position:fixed;right:16px;bottom:18px;width:190px;height:142px;border-radius:14px;
+    overflow:hidden;border:1px solid rgba(120,150,255,.25);z-index:6;
+    background:#080b14;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none}
+  #camWrap.show{display:block}
+  #camVideo{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.72}
+  #camOverlay{position:absolute;inset:0;width:100%;height:100%}
+  #camTag{position:absolute;left:8px;top:6px;font-size:10px;letter-spacing:1px;color:#9fb0d8}
+
+  /* ---------- 开始 / 结果 / 商店 ---------- */
+  .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,rgba(12,18,40,.55),rgba(2,3,8,.92) 70%);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .card{width:min(560px,90vw);padding:34px 36px;border-radius:22px;
+    background:rgba(10,14,28,.86);border:1px solid rgba(130,160,255,.22);
+    box-shadow:0 24px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);text-align:center}
+  .ttl{font-size:44px;font-weight:900;letter-spacing:10px;
+    background:linear-gradient(180deg,#fff,#ffd479 55%,#ff9f43);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 26px rgba(255,180,80,.45))}
+  .sub{margin-top:8px;font-size:12.5px;letter-spacing:3px;color:#8b9bc4}
+  .modes{display:flex;gap:12px;margin:26px 0 18px}
+  .mode{flex:1;padding:16px 12px;border-radius:14px;cursor:pointer;transition:.2s;
+    background:rgba(255,255,255,.04);border:1px solid rgba(140,170,255,.18)}
+  .mode:hover{background:rgba(140,170,255,.12);transform:translateY(-2px)}
+  .mode.sel{background:linear-gradient(180deg,rgba(255,212,121,.18),rgba(255,160,60,.07));
+    border-color:rgba(255,200,110,.5);box-shadow:0 0 24px rgba(255,180,80,.25)}
+  .mode b{display:block;font-size:16px;letter-spacing:2px;margin-bottom:5px}
+  .mode span{font-size:11px;color:#8b9bc4;line-height:1.6}
+  .btn{margin-top:6px;appearance:none;border:0;cursor:pointer;font-family:inherit;
+    padding:14px 44px;border-radius:12px;font-size:15px;letter-spacing:4px;font-weight:700;
+    color:#20160a;background:linear-gradient(180deg,#ffe0a0,#ffb347);
+    box-shadow:0 10px 34px rgba(255,170,60,.35);transition:.18s}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(255,170,60,.5)}
+  .btn.ghost{background:rgba(255,255,255,.06);color:#dbe4f7;
+    box-shadow:none;border:1px solid rgba(140,170,255,.25);padding:12px 30px;font-size:13px;letter-spacing:2px}
+  .btn.ghost:hover{background:rgba(140,170,255,.16)}
+  .btn:disabled{background:rgba(255,255,255,.07);color:#67708a;cursor:not-allowed;
+    box-shadow:none;transform:none;border:1px solid rgba(140,170,255,.14)}
+  .btn:disabled:hover{transform:none;box-shadow:none}
+
+  /* ---------- 开始页 / 加载页（宣传图） ---------- */
+  #startScreen{background:#04050b}
+  .posterBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
+    animation:posterZoom 26s ease-in-out infinite alternate}
+  @keyframes posterZoom{from{transform:scale(1.02)}to{transform:scale(1.09)}}
+  .posterVeil{position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:
+      linear-gradient(90deg,rgba(3,5,12,.97) 0%,rgba(3,5,12,.86) 32%,rgba(3,5,12,.30) 62%,rgba(3,5,12,.05) 100%),
+      radial-gradient(120% 100% at 20% 45%,rgba(3,5,12,.85) 0%,rgba(3,5,12,.35) 55%,rgba(3,5,12,.15) 100%)}
+  .posterIn{position:relative;z-index:2;width:min(1180px,92vw);height:100%;
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px}
+  .pTitle{font-size:clamp(42px,6vw,80px);font-weight:900;letter-spacing:.2em;line-height:1.05;
+    background:linear-gradient(180deg,#fff,#ffd479 58%,#ff9a3c);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 40px rgba(255,170,70,.5))}
+  .pSub{font-size:clamp(11px,1.05vw,13.5px);letter-spacing:.42em;color:#d3bd93}
+  .pLine{font-size:clamp(11px,1vw,13px);letter-spacing:.18em;color:#93a4c8;margin-bottom:6px}
+  .posterIn .modes{margin:8px 0 10px;width:min(520px,100%)}
+  .pTip{max-width:640px;font-size:11px;line-height:1.9;color:#8392b6}
+  .pLinks{display:flex;gap:12px;margin-top:6px}
+  .pLinks button{appearance:none;cursor:pointer;font-family:inherit;font-size:12px;letter-spacing:2px;
+    padding:10px 20px;border-radius:11px;color:#dbe4f7;background:rgba(255,255,255,.06);
+    border:1px solid rgba(140,170,255,.25);transition:.18s}
+  .pLinks button:hover{background:rgba(140,170,255,.18)}
+
+  #bootLoad{position:fixed;inset:0;z-index:45;background:#04050b;display:flex;align-items:center;justify-content:center}
+  #bootLoad.hide{display:none}
+  .bootIn{position:relative;z-index:2;width:min(520px,86vw);text-align:center}
+  .blTitle{font-size:clamp(22px,2.6vw,30px);font-weight:900;letter-spacing:.34em;color:#ffe0a8;
+    margin-bottom:24px;text-shadow:0 0 34px rgba(255,180,80,.55)}
+  .blBar{height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .blBar i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,#ffb347,#ffe6b0);transition:width .3s ease;
+    box-shadow:0 0 20px rgba(255,180,80,.75)}
+  .blTip{margin-top:12px;font-size:11px;letter-spacing:.24em;color:#93a4cd}
+
+  #hubIcons{position:fixed;right:24px;bottom:78px;z-index:6;display:flex;gap:10px}
+  #hubIcons.hide{display:none}
+  #hubIcons button{height:40px;padding:0 16px;border-radius:999px;cursor:pointer;font-family:inherit;
+    font-size:13px;font-weight:600;letter-spacing:.06em;color:#ffd9a0;background:rgba(10,14,26,.86);
+    border:1px solid rgba(255,190,110,.35);backdrop-filter:blur(10px);
+    box-shadow:0 10px 30px rgba(0,0,0,.55);transition:.18s}
+  #hubIcons button:hover{background:rgba(255,190,110,.18);transform:translateY(-2px)}
+
+  #hubHelp{position:fixed;left:22px;top:22px;z-index:6;width:330px;
+    border-radius:14px;background:rgba(8,11,20,.78);border:1px solid rgba(255,190,110,.20);
+    backdrop-filter:blur(12px);box-shadow:0 16px 40px rgba(0,0,0,.5);color:#c8d4ee;
+    font-size:12px;line-height:1.65;overflow:hidden}
+  #hubHelp.hide{display:none}
+  #hhToggle{display:flex;width:100%;align-items:center;justify-content:space-between;
+    padding:12px 16px;border:0;background:transparent;cursor:pointer;font-family:inherit;
+    font-size:13px;font-weight:700;color:#ffd9a0;letter-spacing:.10em;text-align:left}
+  #hhToggle:hover{background:rgba(255,190,110,.08)}
+  #hhToggle .hh-ar{transition:.2s;font-size:11px;color:#ffbe6e}
+  #hubHelp.closed .hh-ar{transform:rotate(-90deg)}
+  #hubHelp .hh-body{padding:0 16px 14px;max-height:70vh;overflow:auto}
+  #hubHelp.closed .hh-body{display:none}
+  #hubHelp .hh-k{margin:9px 0 4px;color:#ffbe6e;font-size:11px;letter-spacing:.08em;font-weight:700}
+  #hubHelp .hh-body div{text-indent:-9px;padding-left:9px}
+  #hubHelp .hh-order{text-indent:0;padding-left:0;color:#e6eeff;line-height:1.9}
+  #hubHelp b{color:#fff}
+
+  #resStars{font-size:38px;letter-spacing:10px;margin:14px 0 6px;color:#ffd479;
+    text-shadow:0 0 24px rgba(255,190,80,.7)}
+  #resStars .off{color:rgba(255,255,255,.13);text-shadow:none}
+  .res-row{display:flex;justify-content:center;gap:26px;margin:18px 0 22px;font-size:12px;color:#93a4cd}
+  .res-row b{display:block;font-size:20px;color:#fff;margin-top:3px;font-variant-numeric:tabular-nums}
+
+  #shopPanel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.96);
+    width:min(560px,92vw);max-height:82vh;overflow:auto;padding:24px 26px;border-radius:20px;
+    background:rgba(9,13,26,.94);border:1px solid rgba(130,160,255,.24);z-index:22;
+    box-shadow:0 30px 90px rgba(0,0,0,.8);opacity:0;pointer-events:none;transition:.22s}
+  #shopPanel.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  .shop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .shop-head h3{font-size:18px;letter-spacing:4px;font-weight:800}
+  .shop-coin{font-size:13px;color:#ffd479;letter-spacing:1px}
+  .shop-x{cursor:pointer;width:30px;height:30px;border-radius:8px;border:1px solid rgba(140,170,255,.25);
+    background:rgba(255,255,255,.05);color:#cfe0ff;font-size:15px;line-height:1}
+  .shop-keys{margin-top:10px;padding:9px 11px;border-radius:10px;font-size:11px;line-height:1.65;
+    color:#93a6d0;background:rgba(120,160,255,.07);border:1px solid rgba(140,170,255,.16)}
+  .shop-keys b{color:#ffd479;letter-spacing:1px}
+
+  /* ---------- 中英双语 ---------- */
+  .en{display:none}
+  html.lang-en .zh{display:none}
+  html.lang-en .en{display:inline}
+  html.lang-en .en.blk{display:block}
+  #langBtn{position:fixed;top:64px;right:18px;z-index:31;padding:6px 12px;border-radius:9px;
+    font-size:12px;letter-spacing:1.5px;font-weight:700;cursor:pointer;
+    background:rgba(10,16,30,.72);border:1px solid rgba(140,170,255,.3);color:#cfe0ff;
+    backdrop-filter:blur(8px);transition:.18s}
+  #langBtn:hover{border-color:rgba(255,210,120,.65);color:#ffd479}
+  #soundBtn{position:fixed;top:106px;right:18px;z-index:31;padding:6px 11px;border-radius:9px;
+    font-size:13px;line-height:1;font-weight:700;cursor:pointer;
+    background:rgba(10,16,30,.72);border:1px solid rgba(140,170,255,.3);color:#cfe0ff;
+    backdrop-filter:blur(8px);transition:.18s}
+  #soundBtn:hover{border-color:rgba(255,210,120,.65)}
+  #soundBtn.off{color:#7f8fb8;border-color:rgba(140,170,255,.16)}
+  /* ---------- 首页：科普站 / 请喝奶茶 ---------- */
+  .pLinks{flex-wrap:wrap;align-items:center}
+  .pLinks .milk-tea-btn{font-size:11.5px;letter-spacing:.4px;padding:7px 14px;min-height:34px;
+    border-radius:999px;color:#6d3d18;background:linear-gradient(180deg,#ffedcf,#f2c98f);
+    border:1px solid #dca96f;box-shadow:0 2px 0 #d8a567}
+  .pLinks .milk-tea-btn:hover{background:linear-gradient(180deg,#fff6e6,#f7d7a6);
+    transform:translateY(-1px);box-shadow:0 3px 0 #d8a567}
+  .milk-tea-icon{width:15px;height:15px;flex:none;display:inline-block;vertical-align:-3px}
+  .milk-tea-icon.big{width:22px;height:22px;vertical-align:-5px}
+
+  /* ---------- 请喝奶茶弹窗（中文：收款码；英文：只有 PayPal） ---------- */
+  .donate-dialog{border:1px solid #efd9bc;border-radius:20px;padding:20px 22px 22px;
+    max-width:min(94vw,392px);width:100%;margin:auto;
+    background:linear-gradient(160deg,#fffdf7,#fff3e2);color:#29392f;
+    box-shadow:0 18px 50px #7a4a2444;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;letter-spacing:0}
+  .donate-dialog::backdrop{background:#2b382744;backdrop-filter:blur(2px)}
+  .donate-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .donate-head h2{margin:0;font-size:16px;color:#7a4a24;display:flex;align-items:center;gap:6px}
+  .donate-close-btn{border:0;background:#f0f2ea;border-radius:50%;width:32px;height:32px;
+    font-size:20px;line-height:1;color:#6b745f;padding:0;cursor:pointer}
+  .donate-close-btn:hover{background:#e6ebdd}
+  .donate-body{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%}
+  .donate-lead{margin:0 0 12px;font-size:12.5px;line-height:1.6;color:#6b5a45}
+  .donate-qr-row{display:flex;gap:12px;width:100%;justify-content:center}
+  html.lang-en .donate-qr-row{display:none}
+  .donate-channel{margin:0;flex:1 1 0;min-width:0;display:flex;flex-direction:column;
+    align-items:center;gap:6px}
+  .donate-qr-box{width:100%;aspect-ratio:1/1;border-radius:14px;padding:5px;box-sizing:border-box;
+    border:2px dashed #e6c69c;background:#fff;display:flex;align-items:center;
+    justify-content:center;overflow:hidden}
+  .donate-qr-box img{width:100%;height:100%;object-fit:contain;display:block}
+  .donate-channel figcaption{font-size:12px;font-weight:650;color:#8a5a30}
+  .donate-paypal{display:block;width:100%;margin-top:12px;border-radius:14px;overflow:hidden;
+    box-shadow:0 4px 14px #004a8f33;transition:transform .14s,box-shadow .14s}
+  .donate-paypal img{width:100%;height:auto;display:block}
+  .donate-paypal:hover{transform:translateY(-2px);box-shadow:0 7px 20px #004a8f44}
+  .donate-note{margin:12px 0 0;font-size:11.5px;color:#a08b73}
+  /* 英文版只给 PayPal，按钮自己画，不带中文 */
+  html.lang-en #donate-paypal-link{display:none}
+  .donate-paypal-en{display:none;width:100%;margin-top:4px;border-radius:14px;padding:14px 18px;
+    box-sizing:border-box;align-items:center;gap:14px;text-decoration:none;
+    background:linear-gradient(180deg,#0079d6,#005ea8);box-shadow:0 4px 14px #004a8f33;
+    transition:transform .14s,box-shadow .14s}
+  html.lang-en .donate-paypal-en{display:flex}
+  .donate-paypal-en:hover{transform:translateY(-2px);box-shadow:0 7px 20px #004a8f44}
+  .pp-badge{font-size:20px;font-weight:900;font-style:italic;letter-spacing:-.5px;color:#fff;
+    text-shadow:0 1px 0 rgba(0,0,0,.18);flex:none}
+  .pp-badge i{color:#cfe8ff}
+  .pp-txt{flex:1;min-width:0;text-align:left;color:#fff;font-size:14px;font-weight:700;line-height:1.3}
+  .pp-txt small{display:block;font-weight:400;font-size:11px;color:#d7ecff;margin-top:2px}
+  .pp-go{font-size:18px;color:#fff;flex:none}
+  @media (max-width:480px){
+    .donate-dialog{padding:14px 16px 16px;border-radius:16px}
+    .donate-head{margin-bottom:6px}
+    .donate-head h2{font-size:14px}
+    .donate-lead{margin:0 0 8px;font-size:11.5px;line-height:1.4}
+    .donate-qr-row{gap:8px}
+    .donate-channel figcaption{font-size:10.5px}
+    .donate-note{margin:8px 0 0;font-size:10px}
+  }
+  .item{display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:13px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(140,170,255,.12);margin-bottom:9px}
+  .item .ic{width:38px;height:38px;border-radius:10px;flex:0 0 38px;display:flex;
+    align-items:center;justify-content:center;font-size:17px;color:#dfe9ff;
+    text-shadow:0 0 10px rgba(150,190,255,.7);
+    background:radial-gradient(circle at 35% 30%,rgba(160,190,255,.5),rgba(90,120,220,.12));
+    border:1px solid rgba(140,170,255,.22)}
+  .item .txt{flex:1;min-width:0}
+  .item .txt b{font-size:13.5px;letter-spacing:1px}
+  .item .txt p{font-size:11px;color:#8b9bc4;margin-top:3px;line-height:1.5}
+  .buy{appearance:none;border:1px solid rgba(255,200,110,.4);background:rgba(255,190,90,.14);
+    color:#ffe0a8;font-family:inherit;font-size:12px;padding:8px 14px;border-radius:9px;
+    cursor:pointer;letter-spacing:1px;white-space:nowrap;transition:.16s}
+  .buy:hover:not(:disabled){background:rgba(255,200,110,.3)}
+  .buy:disabled{opacity:.35;cursor:not-allowed}
+
+  /* ---------- 首页信息条 ---------- */
+  #hubTop{position:fixed;top:0;left:0;right:0;padding:18px 22px;display:flex;
+    justify-content:space-between;align-items:flex-start;z-index:6;pointer-events:none}
+  #hubTop .left{pointer-events:auto}
+  #hubTitle{font-size:26px;font-weight:900;letter-spacing:8px;
+    background:linear-gradient(180deg,#fff,#ffd479 60%,#ff9f43);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 22px rgba(255,180,80,.4))}
+  #hubSub{font-size:11px;letter-spacing:3px;color:#8394bd;margin-top:4px}
+  #hubRight{display:flex;gap:10px;align-items:center;pointer-events:auto}
+  /* 首页直接跑原版太阳系：隐藏自绘标题，让位给原图自己的品牌栏 */
+  body.hubMode #hubTitle,body.hubMode #hubSub{display:none}
+  body.hubMode #hubTop{display:block;padding:0}
+  body.hubMode #hubRight{position:fixed;right:24px;bottom:250px;flex-direction:column;align-items:flex-end;gap:6px}
+  body.hubMode #bgFrame{pointer-events:auto}
+  body.hubMode #game{pointer-events:none}
+  #hubLevels{position:fixed;right:24px;bottom:24px;z-index:6;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  #hubLevels .hlTitle{font-size:11px;letter-spacing:2px;color:#9fb0d4;background:rgba(8,12,22,.75);
+    padding:5px 10px;border-radius:8px;border:1px solid rgba(120,150,255,.18)}
+  #hlRow{display:grid;grid-template-columns:repeat(5,auto);gap:6px;padding:9px 11px;border-radius:13px;
+    background:rgba(8,12,22,.8);border:1px solid rgba(120,150,255,.18);backdrop-filter:blur(12px);pointer-events:auto}
+  .lvChip{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:54px;padding:6px 8px;
+    border-radius:9px;border:1px solid rgba(120,150,255,.2);background:rgba(18,24,42,.92);
+    color:#c9d6f2;font-size:11px;cursor:pointer;transition:.18s}
+  .lvChip:hover{border-color:rgba(255,190,90,.55);color:#fff}
+  .lvChip i{font-style:normal;font-size:9px;color:#ffce6a;letter-spacing:1px}
+  .lvChip.lock{opacity:.32;cursor:not-allowed}
+  .lvChip.cur{border-color:rgba(255,190,90,.65);box-shadow:inset 0 0 0 1px rgba(255,190,90,.22)}
+  /* 看完关卡进入科普/教学时，先把游戏画面收起来，免得陨石和技能环压在科普页上 */
+  body.codex #game{opacity:0;transition:opacity .45s}
+  body.codex #abilityBar,body.codex #statusPanel{opacity:0;transition:opacity .45s}
+  .chip{padding:9px 15px;border-radius:11px;background:rgba(10,14,28,.75);
+    border:1px solid rgba(120,150,255,.2);font-size:12px;letter-spacing:1px;color:#c9d6f2;
+    backdrop-filter:blur(10px)}
+  .chip b{color:#ffd479}
+  .chipBtn{cursor:pointer;transition:.18s}
+  .chipBtn:hover{background:rgba(140,170,255,.2)}
+  .chipBtn:disabled{opacity:.4;cursor:not-allowed}
+
+  .label{position:fixed;transform:translate(-50%,-50%);font-size:11px;letter-spacing:1px;
+    color:#cfe0ff;text-shadow:0 2px 10px #000,0 0 14px rgba(120,160,255,.6);
+    pointer-events:none;z-index:4;white-space:nowrap;text-align:center}
+  .label .st{display:block;font-size:10px;color:#ffd479;letter-spacing:0}
+  .label.locked{color:#6c7896;text-shadow:0 2px 6px #000}
+  .label.locked .st{color:#5b647c}
+
+  #toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,14px);z-index:30;
+    padding:11px 26px;border-radius:999px;background:rgba(10,14,28,.9);
+    border:1px solid rgba(255,200,110,.34);color:#ffe6b0;font-size:13px;letter-spacing:1px;
+    opacity:0;transition:.28s;pointer-events:none;white-space:nowrap;
+    box-shadow:0 8px 30px rgba(0,0,0,.6)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  #bgWait{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:7;
+    padding:8px 20px;border-radius:999px;font-size:12px;letter-spacing:2px;color:#a9bde8;
+    background:rgba(10,16,32,.78);border:1px solid rgba(140,170,255,.22);
+    opacity:0;pointer-events:none;transition:opacity .3s}
+  #bgWait.on{opacity:1}
+
+  #loading{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;background:#04050b;transition:opacity .5s}
+  #loading .ring{width:54px;height:54px;border-radius:50%;border:2px solid rgba(140,170,255,.18);
+    border-top-color:#ffd479;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #loading p{font-size:12px;letter-spacing:4px;color:#8394bd}
+  #loading.done{opacity:0;pointer-events:none}
+  #loadHint{display:none;max-width:520px;padding:20px 24px;border-radius:14px;text-align:center;
+    background:rgba(26,16,10,.86);border:1px solid rgba(255,170,80,.42);box-shadow:0 0 40px rgba(255,140,60,.16)}
+  #loadHint b{display:block;font-size:16px;color:#ffce85;letter-spacing:1px;margin-bottom:10px}
+  #loadHint span{display:block;font-size:12.5px;line-height:2;color:#c9b79c;letter-spacing:.5px}
+  #loadHint em{font-style:normal;color:#ffd479;padding:0 4px;border-bottom:1px dashed rgba(255,212,121,.5)}
+  #loading.stuck .ring{animation:none;border-color:rgba(255,150,70,.55)}
+  #loading.stuck p{display:none}
+  #loading.stuck #loadHint{display:block}
+
+  #beltBar{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:6;
+    display:none;gap:22px;align-items:center;padding:11px 26px;border-radius:999px;
+    background:rgba(12,18,36,.8);border:1px solid rgba(140,170,255,.22);backdrop-filter:blur(10px)}
+  #beltBar.on{display:flex}
+  #beltBar div{font-size:12px;letter-spacing:1px;color:#93a4cd}
+  #beltBar b{font-size:20px;color:#fff;margin-left:8px;font-variant-numeric:tabular-nums}
+
+  #flash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;
+    background:radial-gradient(circle at 50% 50%,rgba(255,240,200,.9),rgba(255,140,60,.2) 40%,transparent 70%)}
+</style>
+</head>
+<body>
+
+<iframe id="bgFrame" title="planet background"></iframe>
+<img id="bgStill" alt="">
+<canvas id="game"></canvas>
+
+<!-- 左上状态栏 -->
+<div id="statusPanel" class="panel hide">
+  <div class="sp-top">
+    <span class="sp-name" id="spName">月球</span>
+    <span class="sp-idx" id="spIdx">第 1 关</span>
+  </div>
+  <div class="sp-lives" id="livesRow"></div>
+  <div class="sp-stageRow">
+    <span class="sp-stage" id="spStage">小碎石</span>
+    <span class="sp-lv" id="spLv">Lv.1 / 100</span>
+  </div>
+  <div class="sp-bar"><i id="growthFill"></i></div>
+  <div class="sp-stats">
+    <div><b id="scoreVal">0</b><span><span class="zh">积分</span><span class="en">Points</span></span></div>
+    <div><b id="killVal">0</b><span><span class="zh">消灭</span><span class="en">Kills</span></span></div>
+    <div><b id="starVal">0</b><span><span class="zh">星星</span><span class="en">Stars</span></span></div>
+  </div>
+  <div class="sp-wave"><span><span class="zh">波次</span><span class="en">Wave</span></span><span><b id="waveNow">1</b> / <b id="waveAll">5</b></span></div>
+</div>
+
+<!-- 顶部波次提示 -->
+<div id="waveTip"></div>
+
+<!-- 小行星带计时 -->
+<div id="beltBar">
+  <div><span class="zh">剩余</span><span class="en">Left</span><b id="beltTime">3:00</b></div>
+  <div><span class="zh">已吃</span><span class="en">Eaten</span><b id="beltEat">0</b></div>
+  <div><span class="zh">积分</span><span class="en">Score</span><b id="beltScore">0</b></div>
+</div>
+
+<!-- 左下技能栏 -->
+<div id="abilityBar" class="hide">
+  <div class="ab ready" id="abPinch"><span><span class="zh">捏爆</span><span class="en">Crush</span></span><span class="k"><span class="zh">捏合 / 左键</span><span class="en">Pinch / L</span></span><i class="cd" style="transform:scaleY(0)"></i></div>
+  <div class="ab locked" id="abShock"><span><span class="zh">超声波</span><span class="en">Shockwave</span></span><span class="k"><span class="zh">握拳 / 双击</span><span class="en">Fist / 2×L</span></span><i class="cd" style="transform:scaleY(0)"></i></div>
+  <div class="ab locked" id="abClear"><span id="clearLabel">清屏 ×0</span><span class="k"><span class="zh">合十 / 右键</span><span class="en">Palms / R</span></span><i class="cd" style="transform:scaleY(0)"></i></div>
+</div>
+
+<!-- 底部控制坞 -->
+<div id="dock" class="panel hide">
+  <button class="dockBtn" id="btnPause"><span class="zh">暂停</span><span class="en">Pause</span></button>
+  <button class="dockBtn" id="btnReset"><span class="zh">视角复位</span><span class="en">Reset view</span></button>
+  <button class="dockBtn primary" id="btnShop"><span class="zh">商店</span><span class="en">Shop</span></button>
+  <button class="dockBtn" id="btnMode"><span class="zh">体感</span><span class="en">Motion</span></button>
+  <button class="dockBtn" id="btnCam"><span class="zh">摄像头</span><span class="en">Camera</span></button>
+  <button class="dockBtn" id="btnQuit"><span class="zh">返回</span><span class="en">Back</span></button>
+</div>
+
+<!-- 摄像头小窗 -->
+<div id="camWrap">
+  <video id="camVideo" playsinline muted></video>
+  <canvas id="camOverlay"></canvas>
+  <div id="camTag"><span class="zh">体感追踪</span><span class="en">Motion tracking</span></div>
+</div>
+
+<!-- 首页顶部 -->
+<div id="hubTop" class="hide">
+  <div class="left">
+    <div id="hubTitle"><span class="zh">吞星者</span><span class="en">STAR-EATER</span></div>
+    <div id="hubSub"><span class="zh">SUN-EATER · 太阳系守卫战</span><span class="en">Guard the whole solar system</span></div>
+  </div>
+  <div id="hubRight">
+    <div class="chip"><span class="zh">星星</span><span class="en">Stars</span> <b id="hubStars">0</b> / 30</div>
+    <div class="chip"><span class="zh">形态</span><span class="en">Shell</span> <b id="hubStage">小碎石</b></div>
+    <div class="chip chipBtn" id="btnScience"><span class="zh">行星科普</span><span class="en">Science</span></div>
+    <div class="chip chipBtn" id="btnBelt"><span class="zh">进入小行星带</span><span class="en">Asteroid belt</span> <b>1★</b></div>
+  </div>
+</div>
+
+<div id="hubLevels" class="hide">
+  <div class="hlTitle"><span class="zh">守卫关卡 · 点一个开打</span><span class="en">Levels · pick one to fight</span></div>
+  <div id="hlRow"></div>
+</div>
+
+<!-- 开始页（宣传页） -->
+<div class="screen" id="startScreen">
+  <img class="posterBg" src="bg/poster.jpg" alt="">
+  <div class="posterVeil"></div>
+  <div class="posterIn">
+    <div class="pTitle"><span class="zh">噬 星 者</span><span class="en" style="letter-spacing:.14em">STAR EATER</span></div>
+    <div class="pSub">STAR-EATER　·　<span class="zh">太阳系守卫战</span><span class="en">Solar System Defense</span></div>
+    <div class="pLine"><span class="zh">吞掉陨石 · 长成巨物 · 守住每一颗行星</span><span class="en">Swallow meteors · Guard every planet</span></div>
+    <div class="modes">
+      <div class="mode sel" data-mode="hand">
+        <b><span class="zh">体感模式</span><span class="en">Motion</span></b>
+        <span class="zh">挥动手掌操控陨石<br>敌人更慢 · 判定更宽</span>
+        <span class="en">Control the rock with your palm<br>Slower enemies · wider hitbox</span>
+      </div>
+      <div class="mode" data-mode="mouse">
+        <b><span class="zh">鼠标模式</span><span class="en">Mouse</span></b>
+        <span class="zh">鼠标瞄准 · 点击捏爆<br>敌人更快 · 更考验反应</span>
+        <span class="en">Aim with the mouse · click to crush<br>Faster enemies · needs reflex</span>
+      </div>
+    </div>
+    <button class="btn" id="btnStart"><span class="zh">开始守卫</span><span class="en">Start</span></button>
+    <div class="pLinks">
+      <button id="btnSciLink"><span class="zh">行星科普站 ›</span><span class="en">Planet Science ›</span></button>
+      <button type="button" id="donate-button" class="milk-tea-btn" aria-label="请开发者喝杯奶茶">
+        <svg class="milk-tea-icon" aria-hidden="true"><use href="#icon-milk-tea"/></svg> <span class="zh">请喝奶茶</span><span class="en">Buy me a cup of coffee</span>
+      </button>
+    </div>
+    <div class="pTip">
+      <span class="zh">体感：捏合 = 捏爆　握拳 = 超声波　双手合十 = 清屏　｜　鼠标：左键单击 = 捏爆　左键双击 = 超声波　右键 = 清屏</span>
+      <span class="en">Motion: pinch = crush, fist = shockwave, palms together = clear　｜　Mouse: left click = crush, double click = shockwave, right click = clear</span>
+    </div>
+  </div>
+</div>
+
+<!-- 进入游戏的加载页 -->
+<div id="bootLoad" class="hide">
+  <img class="posterBg" src="bg/poster.jpg" alt="">
+  <div class="posterVeil"></div>
+  <div class="bootIn">
+    <div class="blTitle">噬 星 者</div>
+    <div class="blBar"><i id="blFill"></i></div>
+    <div class="blTip" id="blTip"><span class="zh">正在进入太阳系…</span><span class="en">Entering the solar system…</span></div>
+  </div>
+</div>
+
+<div id="hubIcons" class="hide">
+  <button id="btnShopIcon"><span class="zh">商店 ›</span><span class="en">Shop ›</span></button>
+  <button id="btnSciIcon"><span class="zh">行星科普站 ›</span><span class="en">Planet Science ›</span></button>
+</div>
+
+<!-- 首页操作说明（可收起） -->
+<div id="hubHelp" class="hide">
+  <button id="hhToggle"><span class="zh">怎么玩（点这里收起／展开）</span><span class="en">How to play (click to fold / unfold)</span><span class="hh-ar">▾</span></button>
+  <div class="hh-body">
+    <div class="hh-k"><span class="zh">关卡顺序 · 打完一关才解锁下一颗</span><span class="en">Order · clear one level to unlock the next</span></div>
+    <div class="hh-order">① <span class="zh">月球</span><span class="en">Moon</span> → ② <span class="zh">水星</span><span class="en">Mercury</span> → ③ <span class="zh">火星</span><span class="en">Mars</span> → ④ <span class="zh">金星</span><span class="en">Venus</span> → ⑤ <span class="zh">地球</span><span class="en">Earth</span><br>→ ⑥ <span class="zh">海王星</span><span class="en">Neptune</span> → ⑦ <span class="zh">天王星</span><span class="en">Uranus</span> → ⑧ <span class="zh">土星</span><span class="en">Saturn</span> → ⑨ <span class="zh">木星</span><span class="en">Jupiter</span> → ⑩ <span class="zh">太阳</span><span class="en">Sun</span></div>
+    <div class="hh-k"><span class="zh">怎么开始</span><span class="en">How to start</span></div>
+    <div>
+      <span class="zh">· 点星球就开打。第一关是<b>月球</b>：地球旁边那颗小月亮，画面里有「① 月球 · 点这开打」的提示</span>
+      <span class="en">· Click a planet to fight. Level 1 is the <b>Moon</b> — the small one beside Earth, marked “① Moon · start here”</span>
+    </div>
+    <div>
+      <span class="zh">· 没解锁的星球点下去会提示你该打第几关</span>
+      <span class="en">· Locked planets tell you which level to clear first</span>
+    </div>
+    <div class="hh-k"><span class="zh">规则</span><span class="en">Rules</span></div>
+    <div>
+      <span class="zh">· 每关要挡住几波陨石，行星血量掉光就算失败</span>
+      <span class="en">· Survive several waves; the planet loses when its HP runs out</span>
+    </div>
+    <div>
+      <span class="zh">· 通关按剩余血量给 <b>1～3 星</b>；星星用来进小行星带</span>
+      <span class="en">· Clearing gives <b>1–3 stars</b> by remaining HP; stars pay the asteroid belt</span>
+    </div>
+    <div>
+      <span class="zh">· 你的陨石<b>大小固定</b>，只能吃比自己小的石头；撞到更大的石头会掉分，所以别硬顶</span>
+      <span class="en">· Your rock has a <b>fixed size</b>: eat smaller ones only; hitting bigger ones costs points</span>
+    </div>
+    <div>
+      <span class="zh">· 商店里有 <b>金属 / 银光 / 黄金外壳</b>：只换外观和抗撞，不掉大小，买一次管一关（分别少掉 30% / 60% / 100% 分）</span>
+      <span class="en">· <b>Metal / Silver / Gold shells</b> change looks and impact loss only, size stays (30% / 60% / 100% less loss, one level each)</span>
+    </div>
+    <div>
+      <span class="zh">· <b>小行星带＝刷分刷星</b>：花 1★ 进去，180 秒只出小石头，使劲吃，吃得越多分和金币越多</span>
+      <span class="en">· <b>Asteroid belt = farming</b>: 1★ to enter, 180 s of small rocks only — eat as many as you can</span>
+    </div>
+    <div>
+      <span class="zh">· 结算页有「下一关」：过了才亮，没过去是灰的</span>
+      <span class="en">· The result page has “Next level”: lit only when you win, grey when you lose</span>
+    </div>
+    <div>
+      <span class="zh">· 商店：磁性吸附、护盾、清屏、外壳，首页／结算页／波次之间都能买</span>
+      <span class="en">· Shop: magnet, shield, clear, shells — buy on the hub, result page or between waves</span>
+    </div>
+    <div class="hh-k"><span class="zh">操作</span><span class="en">Controls</span></div>
+    <div>
+      <span class="zh">· 体感：捏合＝捏爆　握拳＝超声波　双手合十＝清屏</span>
+      <span class="en">· Motion: pinch = crush, fist = shockwave, palms together = clear</span>
+    </div>
+    <div>
+      <span class="zh">· 鼠标：<b>左键单击</b>＝捏爆　<b>左键双击</b>＝超声波　<b>右键</b>＝清屏（键盘 Q / E 也能用）</span>
+      <span class="en">· Mouse: <b>left click</b> = crush, <b>double click</b> = shockwave, <b>right click</b> = clear (Q / E also work)</span>
+    </div>
+    <div>
+      <span class="zh">· 底栏可暂停／调速、开关轨道和名字；拖鼠标转视角，滚轮缩放</span>
+      <span class="en">· Bottom bar: pause / speed / orbits / labels; drag to orbit, wheel to zoom</span>
+    </div>
+  </div>
+</div>
+
+<!-- 结果页 -->
+<div class="screen hide" id="resultScreen">
+  <div class="card">
+    <div class="ttl" id="resTitle">守卫成功</div>
+    <div class="sub" id="resSub">月球 · 已点亮</div>
+    <div id="resStars"></div>
+    <div class="res-row">
+      <div><span class="zh">剩余命数</span><span class="en">Lives</span><b id="resLives">6</b></div>
+      <div><span class="zh">消灭</span><span class="en">Kills</span><b id="resKills">0</b></div>
+      <div><span class="zh">本关积分</span><span class="en">Level score</span><b id="resScore">0</b></div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <button class="btn" id="btnResNext"><span class="zh">下一关</span><span class="en">Next level</span></button>
+      <button class="btn ghost" id="btnResBack"><span class="zh">返回星系图</span><span class="en">Back to map</span></button>
+      <button class="btn ghost" id="btnResShop"><span class="zh">进商店买点物资</span><span class="en">Visit shop</span></button>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn ghost" id="btnResCodex" style="display:none"><span class="zh">查看科普</span><span class="en">Science</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- 商店 -->
+<div id="shopPanel">
+  <div class="shop-head">
+    <h3><span class="zh">星际商店</span><span class="en">STAR SHOP</span></h3>
+    <div class="shop-coin"><span class="zh">积分</span><span class="en">Points</span> <b id="shopCoin">0</b></div>
+    <div class="shop-x" id="shopClose">×</div>
+  </div>
+  <div id="shopList"></div>
+  <div class="shop-keys">
+    <b><span class="zh">鼠标怎么按</span><span class="en">MOUSE CONTROLS</span></b><br>
+    <span class="zh">左键单击 = 捏爆（吃掉嘴边的石头）· 左键双击 = 超声波冲击<br>右键 = 清屏大爆炸 · 空格 = 捏爆 · P = 暂停</span><span class="en">Left click = crush (eat rocks in reach) · Double click = shockwave<br>Right click = screen clear · Space = crush · P = pause</span>
+  </div>
+  <div style="font-size:11px;color:#7f8fb8;text-align:center;margin-top:6px">
+    <span class="zh">首页、结算页、波次之间和暂停时都能买</span><span class="en">Buy on the hub, result page, between waves or while paused</span>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="icon-milk-tea" viewBox="0 0 24 24">
+  <path d="M5.4 8.2h13.2l-1.15 11.6a1.2 1.2 0 0 1-1.2 1.05H7.75a1.2 1.2 0 0 1-1.2-1.05L5.4 8.2z" fill="#e8b878" stroke="#7a4520" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M6.3 10.9h11.4" stroke="#fff3df" stroke-width="1" opacity=".65"/>
+  <rect x="4.6" y="6.3" width="14.8" height="2.4" rx="1.2" fill="#fff3df" stroke="#7a4520" stroke-width="1.3"/>
+  <path d="M14.2 6.3 16.7 2" fill="none" stroke="#7a4520" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="9.3" cy="16.4" r="1.15" fill="#5d3018"/><circle cx="12.4" cy="17.6" r="1.15" fill="#5d3018"/><circle cx="15.2" cy="16.1" r="1.15" fill="#5d3018"/>
+</symbol></svg>
+
+<!-- 请喝奶茶：中文给支付宝/微信收款码，英文只给 PayPal -->
+<dialog id="donate-dialog" class="donate-dialog" aria-label="请开发者喝杯奶茶">
+  <div class="donate-head">
+    <h2><svg class="milk-tea-icon big" aria-hidden="true"><use href="#icon-milk-tea"/></svg>
+      <span class="zh">请开发者喝杯奶茶</span><span class="en">Buy me a cup of coffee</span></h2>
+    <button type="button" id="donate-close" class="donate-close-btn" aria-label="关闭">×</button>
+  </div>
+  <div class="donate-body">
+    <p class="donate-lead">
+      <span class="zh">觉得这个作品还挺好玩？请我喝杯奶茶吧，谢谢你的支持！</span>
+      <span class="en">Enjoying the game? Buy me a cup of coffee — it keeps the meteors coming. Thank you!</span>
+    </p>
+    <div class="donate-qr-row">
+      <figure class="donate-channel">
+        <div class="donate-qr-box"><img src="img/donate-alipay.png" alt="支付宝收款码"></div>
+        <figcaption><span class="zh">支付宝</span><span class="en">Alipay</span></figcaption>
+      </figure>
+      <figure class="donate-channel">
+        <div class="donate-qr-box"><img src="img/donate-wechat.png" alt="微信收款码"></div>
+        <figcaption><span class="zh">微信支付</span><span class="en">WeChat Pay</span></figcaption>
+      </figure>
+    </div>
+    <a id="donate-paypal-link" class="donate-paypal" href="https://www.paypal.com/ncp/payment/XP5Q29CNLN2M6" target="_blank" rel="noopener noreferrer" aria-label="PayPal · buy me a cup of coffee">
+      <img src="img/donate-paypal.png" alt="PayPal · buy me a cup of coffee">
+    </a>
+    <a class="donate-paypal-en" href="https://www.paypal.com/ncp/payment/XP5Q29CNLN2M6" target="_blank" rel="noopener noreferrer" aria-label="Buy me a cup of coffee via PayPal">
+      <span class="pp-badge">Pay<i>Pal</i></span>
+      <span class="pp-txt">Buy me a coffee<small>Secure payment · opens in a new tab</small></span>
+      <span class="pp-go">↗</span>
+    </a>
+    <p class="donate-note">
+      <span class="zh">纯属自愿，不打赏也照样能一直玩～</span>
+      <span class="en">Totally optional — the game stays free either way.</span>
+    </p>
+  </div>
+</dialog>
+
+<button id="langBtn" title="中文 / English">EN</button>
+<button id="soundBtn" title="声音 / Sound">🔊</button>
+<div id="flash"></div>
+<div id="toast"></div>
+<div id="bgWait"></div>
+
+<div id="loading">
+  <div class="ring"></div>
+  <p id="loadStep">正在读取 3D 引擎</p>
+  <div id="loadHint">
+    <b><span class="zh">浏览器把 3D 引擎拦住了</span><span class="en">The browser blocked the 3D engine</span></b>
+    <span class="zh">双击 html 打开时，Chrome 的安全策略不允许读取本地 3D 库。<br>
+    请回到「吞星者」文件夹，双击 <em>开始游戏.bat</em> 进入游戏。<br>
+    它会用一个专属窗口打开，存档不会丢。</span><span class="en">Opening the html directly makes Chrome refuse local 3D files.<br>
+    Go back to the game folder and run <em>开始游戏.bat</em> instead.<br>
+    It opens a dedicated window and your save stays.</span>
+  </div>
+</div>
+
+<script>
+  // 兜底：模块脚本被拦下时，给出人能看懂的提示，而不是一直转圈
+  window.__loadStep = function (t) {
+    var el = document.getElementById('loadStep');
+    if (el) el.textContent = t;
+  };
+  setTimeout(function () {
+    if (!window.__booted) {
+      var box = document.getElementById('loading');
+      if (box) box.classList.add('stuck');
+    }
+  }, 4200);
+</script>
+<script src="lib/three.data.js"></script>
+
+<script>
+(async () => {
+const THREE = await import(window.THREE_URL);
+
+
+
+/* ==========================================================
+   0. 数据
+   ========================================================== */
+
+const LEVELS = [
+  { key:'moon',    name:'月球',   en:'MOON',     file:'moon.html',     d:3474,    lives:6, waves:5, color:0xc3c7cf, size:0.50, ring:false, ox:-0.0376, oy:-0.0046, zoom:0.58 },
+  { key:'mercury', name:'水星',   en:'MERCURY',  file:'mercury.html',     d:4879,    lives:6, waves:5, color:0x9c8f83, size:0.52, ring:false, ox:-0.050, oy:-0.0183, zoom:0.58 },
+  { key:'mars',    name:'火星',   en:'MARS',     file:'mars.html',     d:6779,    lives:6, waves:5, color:0xc0562f, size:0.56, ring:false, ox:-0.0248, oy:-0.0167, zoom:0.58 },
+  { key:'venus',   name:'金星',   en:'VENUS',    file:'venus.html',     d:12104,   lives:6, waves:6, color:0xe4c489, size:0.62, ring:false, ox:-0.0419, oy:-0.0151, zoom:0.58 },
+  { key:'earth',   name:'地球',   en:'EARTH',    file:'earth.html',     d:12742,   lives:6, waves:6, color:0x2f6fd0, size:0.64, ring:false, ox:-0.163, oy:-0.0026, zoom:0.88 },
+  { key:'neptune', name:'海王星', en:'NEPTUNE',  file:'neptune.html',   d:49244,   lives:5, waves:6, color:0x3f6fd8, size:0.70, ring:false, ox:-0.064, oy:-0.0337, zoom:1.06 },
+  { key:'uranus',  name:'天王星', en:'URANUS',   file:'uranus.html',   d:50724,   lives:5, waves:6, color:0x8fd8de, size:0.70, ring:false, ox:-0.132, oy:-0.0371, zoom:1.72 },
+  { key:'saturn',  name:'土星',   en:'SATURN',   file:'saturn.html',     d:116460,  lives:4, waves:7, color:0xe0c07a, size:0.78, ring:true,  ox:0.0005, oy:-0.0077, zoom:0.96 },
+  { key:'jupiter', name:'木星',   en:'JUPITER',  file:'jupiter.html',     d:139820,  lives:4, waves:7, color:0xd6a276, size:0.84, ring:false, ox:-0.004, oy:-0.0059, zoom:0.86 },
+  { key:'sun',     name:'太阳',   en:'SUN',      file:'sun.html',     d:1391000, lives:4, waves:8, color:0xffb347, size:0.96, ring:false, ox:-0.0001, oy:-0.0011, zoom:0.38 }
+];
+
+/* 我方 7 级形态 */
+const STAGES = [
+  { name:'小碎石',   r:0.36, eats:0,   def:0.00, spd:1.00, color:0x8d8378, metal:0.05, rough:0.95, glow:0xa89a84 },
+  { name:'大碎石',   r:0.44, eats:10,  def:0.15, spd:1.05, color:0x9e9284, metal:0.10, rough:0.88, glow:0xb3a58f },
+  { name:'铁陨石',   r:0.52, eats:25,  def:0.30, spd:1.10, color:0x6f757d, metal:0.85, rough:0.38, glow:0x8fa4c0 },
+  { name:'合金陨石', r:0.60, eats:40,  def:0.45, spd:1.15, color:0x9aa8c4, metal:0.90, rough:0.26, glow:0x8fb8ff },
+  { name:'银陨石',   r:0.68, eats:55,  def:0.60, spd:1.20, color:0xe8eef6, metal:1.00, rough:0.12, glow:0xdff0ff },
+  { name:'金陨石',   r:0.76, eats:70,  def:0.75, spd:1.25, color:0xffcf6a, metal:1.00, rough:0.16, glow:0xffd479 },
+  { name:'紫晶陨石', r:0.90, eats:999, def:0.90, spd:1.30, color:0xb07cff, metal:0.15, rough:0.05, glow:0xc79bff, crystal:true }
+];
+const THRESH = [0, 200, 600, 1400, 2800, 5000, 8000];
+
+/* 我方陨石：大小固定，不再随成长变大（变大就能一口吃光，太简单）
+   换的是「外壳材质」——商店买、单关有效，只抗撞、不改能吃的东西 */
+const PLAYER_R = 0.36;
+const PLAYER_EATS = 25;   // 固定能吃：小陨石 / 碎石 / 小流星 / 中陨石，更大的只能硬撞
+const SKINS = {
+  rock:   { name:'岩石外壳', short:'岩石', nameEn:'Rock shell', shortEn:'Rock', color:0x8d8378, metal:0.04, rough:0.96, glow:0xa89a84, reduce:0.00,
+            desc:'最朴素的一层岩壳，撞到比自己大的石头照常掉分。',
+            descEn:'Plain rock shell. Hitting bigger rocks costs points as usual.' },
+  metal:  { name:'金属外壳', short:'金属', nameEn:'Metal shell', shortEn:'Metal', color:0x78808b, metal:0.92, rough:0.44, glow:0x8fa4c0, reduce:0.30,
+            desc:'撞大石头时掉分减少 30%。',
+            descEn:'30% less score loss when hitting bigger rocks.' },
+  silver: { name:'银光外壳', short:'银色', nameEn:'Silver shell', shortEn:'Silver', color:0xe6edf6, metal:1.00, rough:0.14, glow:0xdff0ff, reduce:0.60,
+            desc:'撞大石头时掉分减少 60%。',
+            descEn:'60% less score loss when hitting bigger rocks.' },
+  gold:   { name:'黄金外壳', short:'金色', nameEn:'Gold shell', shortEn:'Gold', color:0xffcf6a, metal:1.00, rough:0.18, glow:0xffd479, reduce:1.00,
+            desc:'撞大石头完全不掉分（一关有效）。',
+            descEn:'No score loss at all when hitting bigger rocks (one level).' }
+};
+function activeSkin() {
+  return (save.skinUses > 0 && SKINS[save.skin]) ? SKINS[save.skin] : SKINS.rock;
+}
+
+/* 敌方 */
+const ENEMY = {
+  pebble:  { name:'小陨石', nameEn:'Pebble', r:0.17, spd:2.3, eat:0,   score:10, dmg:1, color:0x9a8f84, rock:true },
+  rock:    { name:'中陨石', nameEn:'Rock', r:0.28, spd:2.0, eat:25,  score:25, dmg:1, color:0x8b8074, rock:true },
+  boulder: { name:'大陨石', nameEn:'Boulder', r:0.44, spd:1.55, eat:55, score:60, dmg:2, color:0x796e62, rock:true },
+  shard:   { name:'小流星', nameEn:'Shard', r:0.19, spd:4.7, eat:10,  score:20, dmg:1, color:0xbfd7ff, trail:true, comet:true },
+  meteorL: { name:'大流星', nameEn:'Meteor', r:0.38, spd:5.1, eat:999, score:40, dmg:2, color:0xffd9a0, trail:true, comet:true },
+  iceS:    { name:'小冰块', nameEn:'Ice chunk', r:0.28, spd:2.2, eat:40,  score:30, dmg:1, color:0xbfe9ff, ice:true },
+  iceM:    { name:'中冰块', nameEn:'Ice block', r:0.44, spd:1.8, eat:70,  score:50, dmg:2, color:0xa8dcf5, ice:true },
+  iceH:    { name:'大冰块', nameEn:'Ice berg', r:0.58, spd:1.30, eat:999, score:80, dmg:2, color:0x8fd0ee, ice:true },
+  debris:  { name:'碎石',   nameEn:'Debris', r:0.115,spd:3.0, eat:0,   score:5,  dmg:1, color:0x8a8072, rock:true },
+  nebula:  { name:'星云团', nameEn:'Nebula', r:1.55, spd:0.55, eat:999, score:0,  dmg:1, color:0x9a6fe0, nebula:true, hp:2 },
+  ringbit: { name:'环碎片', nameEn:'Ring bit', r:0.23, spd:3.4, eat:55,  score:15, dmg:1, color:0xd9c9a0, rock:true },
+  spot:    { name:'大红斑', nameEn:'Great red spot', r:1.9,  spd:0.40, eat:999, score:0,  dmg:1, color:0xd2503a, storm:true, hp:3 },
+  flareS:  { name:'小耀斑', nameEn:'Flare', r:0.21, spd:5.0, eat:999, score:20, dmg:1, color:0xffd24a, flare:true },
+  flareM:  { name:'中耀斑', nameEn:'Big flare', r:0.35, spd:4.4, eat:999, score:35, dmg:1, color:0xffc02a, flare:true },
+  flareL:  { name:'大耀斑', nameEn:'Huge flare', r:0.62, spd:3.2, eat:999, score:60, dmg:2, color:0xffa81e, flare:true }
+};
+
+const UNLOCK = [
+  ['pebble','rock','boulder'],
+  ['pebble','rock','boulder','shard'],
+  ['pebble','rock','boulder','shard','iceS'],
+  ['pebble','rock','boulder','shard','iceS','meteorL'],
+  ['pebble','rock','boulder','shard','iceS','meteorL','iceM','debris'],
+  ['pebble','rock','boulder','shard','iceS','meteorL','iceM','debris','nebula'],
+  ['pebble','rock','boulder','shard','iceS','meteorL','iceM','debris','nebula','iceH'],
+  ['pebble','rock','boulder','shard','iceS','meteorL','iceM','debris','nebula','iceH','ringbit'],
+  ['pebble','rock','boulder','shard','iceS','meteorL','iceM','debris','nebula','iceH','ringbit'],
+  ['pebble','rock','boulder','shard','iceS','meteorL','iceM','debris','nebula','iceH','flareS','flareM','flareL']
+];
+const WEIGHT = { pebble:3.2, rock:2.0, boulder:1.0, shard:1.5, iceS:1.2, meteorL:0.7,
+  iceM:0.8, debris:1.6, nebula:0.16, iceH:0.30, ringbit:1.4, flareS:1.3, flareM:0.8, flareL:0.35 };
+
+/* 商店 */
+const SHOP_ITEMS = [
+  { id:'skinMetal', icon:'◍', name:'金属外壳', nameEn:'Metal shell', desc:'换一层金属外壳：撞到比自己大的石头，掉分少 30%。只改外观和抗撞，大小不变。买一次管一关。',
+    descEn:'Metal look: 30% less score loss when hitting bigger rocks. Size unchanged. Lasts one level.', cost:l=>900, max:1, skin:'metal' },
+  { id:'skinSilver', icon:'◍', name:'银光外壳', nameEn:'Silver shell', desc:'银色光泽外壳：撞大石头掉分少 60%。大小不变，依然只吃得下小石头。买一次管一关。',
+    descEn:'Silver look: 60% less score loss when hitting bigger rocks. Size unchanged. Lasts one level.', cost:l=>1800, max:1, skin:'silver' },
+  { id:'skinGold', icon:'◍', name:'黄金外壳', nameEn:'Gold shell', desc:'金色光泽外壳：撞大石头完全不掉分。大小不变。买一次管一关。',
+    descEn:'Gold look: no score loss at all when hitting bigger rocks. Size unchanged. One level.', cost:l=>3200, max:1, skin:'gold' },
+  { id:'sonar', icon:'◎', name:'超声波冲击', nameEn:'Shockwave', desc:'握拳（体感）或 鼠标左键双击 / Q 释放冲击环，震碎周围一片。可升级缩短冷却、扩大范围。',
+    descEn:'Fist (motion) or double click / Q sends a ring that smashes nearby rocks. Upgrades cut cooldown and widen it.', cost:l=>[800,1000,1400][l] || 0, max:3 },
+  { id:'clear', icon:'✦', name:'清屏大爆炸', nameEn:'Screen clear', desc:'双手合十（体感）或 鼠标右键 / E 触发，全屏白闪清场。按次消耗，可叠加。',
+    descEn:'Palms together (motion) or right click / E: a white flash wipes the screen. One charge per use.', cost:l=>1200, max:5, stack:true },
+  { id:'magnet', icon:'❂', name:'引力吸附', nameEn:'Gravity magnet', desc:'吞食判定半径 +15%，吃得更顺手。',
+    descEn:'+15% eat radius, easier to swallow.', cost:l=>500 + l*150, max:3 },
+  { id:'armor', icon:'◈', name:'陨石装甲', nameEn:'Meteor armor', desc:'受撞掉分 -10%，更抗揍。',
+    descEn:'-10% score loss on impact, tougher.', cost:l=>700 + l*200, max:3 },
+  { id:'speed', icon:'➤', name:'推进器', nameEn:'Thruster', desc:'移动速度 +8%，追得上小流星。',
+    descEn:'+8% move speed, keeps up with fast meteors.', cost:l=>400 + l*120, max:3 },
+  { id:'shield', icon:'⛨', name:'行星护盾', nameEn:'Planet shield', desc:'抵挡一次行星撞击，自动消耗。',
+    descEn:'Blocks one planet hit, used automatically.', cost:l=>1000, max:2, stack:true }
+];
+
+/* ==========================================================
+   1. 存档
+   ========================================================== */
+/* ---------- 中 / EN 双语 ---------- */
+function T(zh, en) { return save.lang === 'en' ? en : zh; }
+function bi(zh, en) { return '<span class="zh">' + zh + '</span><span class="en">' + en + '</span>'; }
+function applyLang(l, silent) {
+  save.lang = (l === 'en') ? 'en' : 'zh';
+  document.documentElement.classList.toggle('lang-en', save.lang === 'en');
+  const b = $('langBtn'); if (b) b.textContent = save.lang === 'en' ? '中文' : 'EN';
+  if (L.def) updateHUD();
+  try { updateShopList(); } catch (e) {}
+  try { syncSoundBtn(); } catch (e) {}
+  /* 首页：太阳系 iframe 自带多语言，切换语言时让它重载成对应语种 */
+  try {
+    if (S.state === 'hub') {
+      const fr = $('bgFrame');
+      const cur = (fr && fr.getAttribute('src')) || '';
+      if (fr && cur && /[?&]lang=en(&|$)/.test(cur) !== (save.lang === 'en')) {
+        fr.src = hubUrl();
+      }
+    }
+  } catch (e) {}
+  try {
+    const scr = $('resultScreen');
+    if (scr && !scr.classList.contains('hide') && lastResult) {
+      if (lastResult.belt) drawBeltResult();
+      else showResult(lastResult.win, lastResult.star);
+    }
+  } catch (e) {}
+  if (!silent) { save.langPicked = true; saveGame(); }
+}
+
+const SAVE_KEY = 'tunxingzhe_save_v2';
+const DEF_SAVE = {
+  growth:0, coins:0, starsSpent:0, mode:'hand',
+  stars:{}, unlocked:0, sound:true,
+  skin:'rock', skinUses:0, lang:'en', langPicked:false,
+  shop:{ sonar:0, clear:0, magnet:0, armor:0, speed:0, shield:0 }
+};
+let save = JSON.parse(JSON.stringify(DEF_SAVE));
+let lastResult = null;   /* {win,star} 或 {belt:true}，切语言时用来重画结算页 */
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) {
+    const o = JSON.parse(raw);
+    save = Object.assign(save, o);
+    save.shop = Object.assign({}, DEF_SAVE.shop, o.shop || {});
+    save.stars = o.stars || {};
+  }
+} catch (e) { console.warn('存档读取失败', e); }
+/* 第一次打开（没手动切过语言）先进英文版，方便海外玩家 */
+if (!save.langPicked) save.lang = 'en';
+function saveGame() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+}
+function totalStars() {
+  let s = 0;
+  for (const k in save.stars) s += save.stars[k] || 0;
+  return s;
+}
+function freeStars() { return Math.max(0, totalStars() - (save.starsSpent || 0)); }
+
+/* ==========================================================
+   2. 工具
+   ========================================================== */
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[(Math.random() * arr.length) | 0];
+const $ = id => document.getElementById(id);
+
+function stageOf(growth) {
+  let s = 0;
+  for (let i = 0; i < THRESH.length; i++) if (growth >= THRESH[i]) s = i;
+  return s;
+}
+function growthProgress(growth) {
+  const s = stageOf(growth);
+  if (s >= THRESH.length - 1) return 1;
+  const a = THRESH[s], b = THRESH[s + 1];
+  return clamp((growth - a) / (b - a), 0, 1);
+}
+function displayLevel(growth) {
+  const s = stageOf(growth);
+  const base = [1, 10, 25, 40, 55, 70, 85][s];
+  const span = [9, 15, 15, 15, 15, 15, 15][s];
+  return Math.round(base + span * growthProgress(growth));
+}
+
+/* ==========================================================
+   3. 音效（纯合成，无需素材）
+   ========================================================== */
+let audioCtx = null;
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+}
+function beep(freq, dur, type, vol, slideTo) {
+  if (!audioCtx || !save.sound) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol || 0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function sfxAbsorb(stage) {
+  if (playSfx('eat')) return;
+  beep(300 + stage * 70, 0.12, 'sine', 0.07, 460 + stage * 90);
+}
+function sfxEvolve() { [0, 1, 2, 3].forEach(i => setTimeout(() => beep(392 * Math.pow(1.26, i), 0.22, 'triangle', 0.06), i * 80)); }
+function sfxHit() {
+  if (playSfx('hit')) return;
+  if (!audioCtx || !save.sound) return;
+  const t = audioCtx.currentTime;
+  const len = Math.floor(audioCtx.sampleRate * 0.35);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(1200, t);
+  f.frequency.exponentialRampToValueAtTime(90, t + 0.35);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.30, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+  src.connect(f).connect(g).connect(audioCtx.destination);
+  src.start(t);
+}
+function sfxShock() {
+  if (playSfx('shock')) return;
+  beep(180, 0.4, 'sine', 0.20, 48); setTimeout(() => beep(1200, 0.14, 'sine', 0.08, 2400), 30);
+}
+function sfxClear() {
+  if (playSfx('clear')) return;
+  beep(90, 0.7, 'sine', 0.24, 34);
+  setTimeout(() => beep(520, 0.5, 'triangle', 0.10, 1400), 60);
+}
+function sfxBuy() { beep(660, 0.10, 'square', 0.05, 880); setTimeout(() => beep(990, 0.12, 'sine', 0.05), 90); }
+function sfxStar() { if (playSfx('win')) return; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'sine', 0.06), i * 110)); }
+
+/* ==========================================================
+   3.5 生成的音乐与音效（audio/ 目录）
+   ========================================================== */
+const BGM_SRC = {
+  hub:    'audio/bgm_hub.m4a',
+  battle: 'audio/bgm_battle.m4a',
+  belt:   'audio/bgm_belt.m4a'
+};
+const SFX_SRC = {
+  eat:   'audio/sfx_eat.wav',
+  crush: 'audio/sfx_crush.wav',
+  shock: 'audio/sfx_shock.wav',
+  clear: 'audio/sfx_clear.wav',
+  hit:   'audio/sfx_hit.wav',
+  win:   'audio/sfx_win.wav',
+  lose:  'audio/sfx_lose.wav'
+};
+const SFX_VOL = { eat:0.42, crush:0.55, shock:0.62, clear:0.62, hit:0.5, win:0.6, lose:0.62 };
+const sfxPool = {};
+let lastEatAt = 0;
+function playSfx(name) {
+  if (!save.sound || !SFX_SRC[name]) return false;
+  /* 连续吞吃时别把音量叠爆，80ms 内只响一次 */
+  if (name === 'eat') {
+    const now = performance.now();
+    if (now - lastEatAt < 80) return true;
+    lastEatAt = now;
+  }
+  try {
+    let pool = sfxPool[name];
+    if (!pool) pool = sfxPool[name] = [];
+    let a = pool.find(x => x.paused || x.ended);
+    if (!a) {
+      a = new Audio(SFX_SRC[name]);
+      a.preload = 'auto';
+      a.volume = SFX_VOL[name] || 0.55;
+      pool.push(a);
+      if (pool.length > 4) pool.shift();
+    }
+    a.currentTime = 0;
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    return true;
+  } catch (e) { return false; }
+}
+
+/* 背景音乐：两条轨交替淡入淡出，切换场景时不会硬切 */
+const BGM_VOL = 0.32;
+let bgmCur = null, bgmName = '';
+const bgmAll = [];        /* 所有开过声的曲子，切关时统一收干净，绝不留尾音 */
+function fadeTo(a, to, ms, done) {
+  const v0 = a.volume, t0 = performance.now();
+  /* 用定时器而不是动画帧：窗口在后台时 rAF 会被掐停，靠它淡出会永远停不下来 */
+  const timer = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    try { a.volume = Math.max(0, Math.min(1, v0 + (to - v0) * k)); } catch (e) {}
+    if (k >= 1) {
+      clearInterval(timer);
+      if (done) done();
+    }
+  }, 40);
+}
+function bgmStopAll(except) {
+  for (const a of bgmAll) {
+    if (a === except) continue;
+    try {
+      a.volume = 0;
+      a.pause();
+      a.currentTime = 0;
+    } catch (e) {}
+  }
+}
+function bgmPlay(name) {
+  if (bgmName === name) {
+    if (bgmCur && save.sound && bgmCur.paused) bgmCur.play().catch(() => {});
+    return;
+  }
+  bgmName = name;
+  const old = bgmCur;
+  if (old) {
+    fadeTo(old, 0, 550, () => { try { old.pause(); } catch (e) {} });
+    /* 兜底：淡出通道万一没跑完，0.8 秒后强制掐断 */
+    setTimeout(() => { try { old.pause(); } catch (e) {} }, 800);
+    bgmCur = null;
+  }
+  if (!name || !BGM_SRC[name]) { bgmStopAll(null); return; }
+  const a = new Audio(BGM_SRC[name]);
+  a.loop = true;
+  a.volume = 0;
+  a.preload = 'auto';
+  bgmCur = a;
+  bgmAll.push(a);
+  if (bgmAll.length > 6) bgmAll.shift();
+  bgmStopAll(a);            /* 只留当前这一条在响 */
+  if (save.sound) {
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    fadeTo(a, BGM_VOL, 900);
+  }
+}
+function bgmMute() {
+  bgmStopAll(null);
+  if (bgmCur) { try { bgmCur.pause(); } catch (e) {} }
+}
+function bgmResume() { if (bgmCur && save.sound) { const pr = bgmCur.play(); if (pr && pr.catch) pr.catch(() => {}); } }
+/* 首次点击前浏览器不让出声，后面任何一次点击都补播一次 */
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => {
+  if (save.sound && bgmCur && bgmCur.paused) bgmResume();
+}, { passive: true }));
+/* 关窗口 / 隐藏页面时把声音收干净 */
+addEventListener('pagehide', () => bgmStopAll(null));
+document.addEventListener('visibilitychange', () => {
+  /* 切标签页：静音状态下别偷偷响，正常状态继续放 */
+  if (!save.sound) bgmStopAll(null);
+});
+/* ==========================================================
+   4. 渲染器 / 相机 / 灯光
+   ========================================================== */
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setSize(innerWidth, innerHeight);
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault();
+  canvas.style.visibility = 'hidden';   /* 丢上下文时先让静态星球图透出来，避免整屏白 */
+  try { toast(T('显卡吃紧 · 正在恢复画面', 'GPU pressure · restoring frame rate'), 1600); } catch (err) {} }, false);
+canvas.addEventListener('webglcontextrestored', () => { canvas.style.visibility = 'visible'; }, false);
+if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x000000, 0);
+
+const lScene = new THREE.Scene();
+const CAM_Z = 16;
+const lCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 600);
+lCam.position.set(0, 0, CAM_Z);
+
+let worldH = 2 * CAM_Z * Math.tan(THREE.MathUtils.degToRad(27.5));
+let worldW = worldH * (innerWidth / innerHeight);
+
+lScene.add(new THREE.HemisphereLight(0x9fb0d8, 0x0a0a12, 0.95));
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.55);
+keyLight.position.set(5, 7, 10);
+lScene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x9a8ae0, 0.62);
+rimLight.position.set(-8, -4, 7);
+lScene.add(rimLight);
+
+function viewResize() {
+  renderer.setSize(innerWidth, innerHeight);
+  lCam.aspect = innerWidth / innerHeight;
+  lCam.updateProjectionMatrix();
+  worldH = 2 * CAM_Z * Math.tan(THREE.MathUtils.degToRad(27.5));
+  worldW = worldH * lCam.aspect;
+  if (typeof hubCam !== 'undefined' && hubCam) {
+    hubCam.aspect = innerWidth / innerHeight;
+    hubCam.updateProjectionMatrix();
+  }
+}
+addEventListener('resize', viewResize);
+
+const planetR = () => Math.min(worldW, worldH) * 0.215;
+
+/* ==========================================================
+   5. 贴图工具
+   ========================================================== */
+function glowTexture(hex) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const col = new THREE.Color(hex);
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.18, `rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.85)`);
+  g.addColorStop(0.45, `rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.28)`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const TEX_GLOW = {};
+function getGlow(hex) {
+  if (!TEX_GLOW[hex]) TEX_GLOW[hex] = glowTexture(hex);
+  return TEX_GLOW[hex];
+}
+/* 拖尾贴图：一头亮一头散开，做石头外侧那点流动的尾巴 */
+const TEX_TAIL = {};
+function tailTexture(hex) {
+  if (TEX_TAIL[hex]) return TEX_TAIL[hex];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  const col = new THREE.Color(hex);
+  const g = x.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0.00, `rgba(255,255,255,0.95)`);
+  g.addColorStop(0.18, `rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.62)`);
+  g.addColorStop(0.55, `rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.18)`);
+  g.addColorStop(1.00, `rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 256, 64);
+  /* 上下羽化，看着像散开的尘埃而不是一块方片 */
+  x.globalCompositeOperation = 'destination-in';
+  const v = x.createLinearGradient(0, 0, 0, 64);
+  v.addColorStop(0.00, 'rgba(0,0,0,0)');
+  v.addColorStop(0.32, 'rgba(0,0,0,0.85)');
+  v.addColorStop(0.50, 'rgba(0,0,0,1)');
+  v.addColorStop(0.68, 'rgba(0,0,0,0.85)');
+  v.addColorStop(1.00, 'rgba(0,0,0,0)');
+  x.fillStyle = v; x.fillRect(0, 0, 256, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  TEX_TAIL[hex] = t;
+  return t;
+}
+/* 外用那圈淡淡的白光：中间透空、边缘羽化，贴着石头轮廓走，不是一团糊 */
+const TEX_HALO = [];
+function getHalo() {
+  if (TEX_HALO.tex) return TEX_HALO.tex;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  /* 羽化白光：中间一层薄雾，往外一路柔和递减，不留硬边 */
+  g.addColorStop(0.00, 'rgba(255,255,255,0)');
+  g.addColorStop(0.70, 'rgba(255,255,255,0)');
+  g.addColorStop(0.755, 'rgba(255,255,255,0.26)');
+  g.addColorStop(0.82, 'rgba(255,255,255,0.185)');
+  g.addColorStop(0.89, 'rgba(255,255,255,0.095)');
+  g.addColorStop(0.95, 'rgba(255,255,255,0.032)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  TEX_HALO.tex = t;
+  return t;
+}
+const HALO_GEO = new THREE.PlaneGeometry(1, 1);
+function makeHalo(r, opacity) {
+  const m = new THREE.Mesh(HALO_GEO, new THREE.MeshBasicMaterial({
+    map: getHalo(), transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: opacity
+  }));
+  m.scale.setScalar(r * 2.7);
+  m.position.z = -0.06;
+  return m;
+}
+/* 造一条尾巴：几何往 +x 延伸，原点留在石头中心，转角不用再补偏移 */
+const TAIL_GEO = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
+function makeTail(color, len, thick, opacity) {
+  const m = new THREE.Mesh(TAIL_GEO, new THREE.MeshBasicMaterial({
+    map: tailTexture(color), transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: opacity
+  }));
+  m.scale.set(len, thick, 1);
+  return m;
+}
+
+/* ==========================================================
+   6. 粒子系统
+   ========================================================== */
+const PMAX = 900;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(PMAX * 3);
+const pCol = new Float32Array(PMAX * 3);
+for (let i = 0; i < PMAX; i++) pPos[i * 3 + 1] = 1e5;
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const pMat = new THREE.PointsMaterial({
+  size: 0.20, map: getGlow(0xffffff), vertexColors: true, transparent: true, opacity: 0.95,
+  blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+});
+const points = new THREE.Points(pGeo, pMat);
+points.frustumCulled = false;
+lScene.add(points);
+
+const parts = [];
+for (let i = 0; i < PMAX; i++) parts.push({ alive: false, x:0, y:0, vx:0, vy:0, life:0, max:1, r:1, g:1, b:1, size:0.2, damp:0.94 });
+let pCursor = 0;
+
+function emit(x, y, color, count, speed, life, size) {
+  const c = new THREE.Color(color);
+  for (let i = 0; i < count; i++) {
+    const p = parts[pCursor];
+    pCursor = (pCursor + 1) % PMAX;
+    const a = Math.random() * Math.PI * 2;
+    const sp = speed * (0.35 + Math.random() * 0.9);
+    p.alive = true;
+    p.x = x; p.y = y;
+    p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+    p.max = p.life = life * (0.6 + Math.random() * 0.8);
+    p.r = c.r; p.g = c.g; p.b = c.b;
+    p.size = size;
+    p.damp = 0.93 + Math.random() * 0.05;
+  }
+}
+function updateParticles(dt) {
+  for (let i = 0; i < PMAX; i++) {
+    const p = parts[i];
+    if (!p.alive) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.alive = false; pPos[i * 3 + 1] = 1e5; continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const d = Math.pow(p.damp, dt * 60);
+    p.vx *= d; p.vy *= d;
+    pPos[i * 3] = p.x; pPos[i * 3 + 1] = p.y; pPos[i * 3 + 2] = 0;
+    const k = p.life / p.max;
+    pCol[i * 3] = p.r * k; pCol[i * 3 + 1] = p.g * k; pCol[i * 3 + 2] = p.b * k;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  pGeo.attributes.color.needsUpdate = true;
+}
+
+/* 冲击环 */
+const rings = [];
+function emitRing(x, y, color, maxR, dur, width) {
+  const geo = new THREE.RingGeometry(0.9, 1, 64);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, 0);
+  lScene.add(m);
+  rings.push({ m, t: 0, dur, maxR, w: width || 1 });
+}
+function updateRings(dt) {
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.t += dt;
+    const k = r.t / r.dur;
+    if (k >= 1) { lScene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); rings.splice(i, 1); continue; }
+    const s = lerp(0.35, r.maxR, Math.pow(k, 0.55));
+    r.m.scale.set(s, s, 1);
+    r.m.material.opacity = 0.85 * (1 - k);
+  }
+}
+
+/* ==========================================================
+   7. 玩家
+   ========================================================== */
+const player = {
+  group: new THREE.Group(),
+  mesh: null, halo: null, aura: null,
+  light: new THREE.PointLight(0xffffff, 2.2, 8, 2),
+  pos: new THREE.Vector2(0, 0),
+  target: new THREE.Vector2(0, 0),
+  radius: 0.30, stage: 0, spin: 0, pulse: 0
+};
+player.group.position.z = 0.5;
+player.group.add(player.light);
+lScene.add(player.group);
+
+/* 贴边留出的余量：球体别一半扎进墙里，也让光标够得到边 */
+function edgePad() {
+  return Math.max(player.radius * 0.9, Math.min(worldW, worldH) * 0.012);
+}
+
+function buildPlayer(stageIdx, silent) {
+  const st = STAGES[stageIdx] || STAGES[0];
+  const sk = activeSkin();
+  if (player.mesh) {
+    player.group.remove(player.mesh);
+    player.mesh.geometry.dispose();
+    player.mesh.material.dispose();
+  }
+  const geo = rockGeo(9.3, 72, 46);
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(sk.color).multiplyScalar(1.25), vertexColors: true,
+    metalness: sk.metal, roughness: sk.rough,
+    emissive: sk.glow, emissiveIntensity: sk.metal > 0.5 ? 0.20 : 0.06
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  /* 大小永远一样，靠外壳颜色区分买到哪一档 */
+  mesh.scale.setScalar(PLAYER_R);
+  player.mesh = mesh;
+  const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x05060c, side: THREE.BackSide, transparent: true, opacity: 0.55, depthWrite: false }));
+  rim.scale.setScalar(1.16);
+  mesh.add(rim);
+  player.group.add(mesh);
+  if (!player.core) {
+    player.core = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlow(0xffffff), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.20 }));
+    player.core.position.z = 0.05;
+    player.group.add(player.core);
+  }
+  player.core.scale.setScalar(PLAYER_R * 2.2);
+
+  if (!player.halo) {
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlow(0xffffff), transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, opacity: 0.55
+    }));
+    player.halo = halo;
+    halo.position.z = -0.08;
+    player.group.add(halo);
+  }
+  player.halo.material.map = getGlow(sk.glow);
+  player.halo.material.color.setHex(sk.glow);
+  player.halo.scale.setScalar(PLAYER_R * 6.2);
+
+  if (!player.aura) {
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(1.12, 1.34, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    player.aura = aura;
+    player.group.add(aura);
+  }
+  player.aura.material.color.setHex(sk.glow);
+  player.aura.scale.setScalar(PLAYER_R);
+
+  /* 手里这颗也带一条尾：跟着鼠标飞的时候朝后拖 */
+  if (!player.tail) {
+    player.tail = makeTail(sk.glow, PLAYER_R * 7.5, PLAYER_R * 1.9, 0.34);
+    player.tail.position.z = -0.03;
+    player.group.add(player.tail);
+  }
+  player.tail.material.map = tailTexture(sk.glow);
+  player.tail.material.needsUpdate = true;
+  player.tail.visible = false;
+
+  if (!player.rim) {
+    player.rim = makeHalo(PLAYER_R, 0.72);
+    player.rim.position.z = -0.07;
+    player.group.add(player.rim);
+  }
+  player.rim.scale.setScalar(PLAYER_R * 2.7);
+
+  player.light.color.setHex(sk.glow);
+  player.light.intensity = 1.9;
+  player.radius = PLAYER_R;
+  player.stage = stageIdx;
+  player.pulse = 1;
+
+  if (!silent) {
+    emit(player.pos.x, player.pos.y, sk.glow, 26, 5.5, 0.55, 0.2);
+    emitRing(player.pos.x, player.pos.y, sk.glow, 3.2, 0.6, 1);
+  }
+}
+
+/* ==========================================================
+   8. 敌方
+   ========================================================== */
+/* 岩石外形：球面起伏 + 撞击坑 + 顶点明暗斑驳
+   （照着原版《小行星带3D》里那种石头做的，所以看着有质感，不是光溜的球） */
+const rockGeoCache = {};
+function rockGeo(seed, segW, segH) {
+  const key = seed + '_' + segW + '_' + segH;
+  if (rockGeoCache[key]) return rockGeoCache[key];
+  const geo = new THREE.SphereGeometry(1, segW || 40, segH || 26);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3(), nrm = new THREE.Vector3();
+  let sd = seed * 13.7;
+  const rnd2 = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+  const waves = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new THREE.Vector3(rnd2() * 2 - 1, rnd2() * 2 - 1, rnd2() * 2 - 1).normalize();
+    waves.push({ d, f: 1.7 + rnd2() * 5.2 + i * 1.3, a: 0.095 / (1 + i * 0.55), p: rnd2() * 6.283 });
+  }
+  const craters = [];
+  const cn = Math.max(7, Math.round((segW || 40) / 2.4));
+  for (let i = 0; i < cn; i++) {
+    const d = new THREE.Vector3(rnd2() * 2 - 1, rnd2() * 2 - 1, rnd2() * 2 - 1).normalize();
+    craters.push({ d, R: 0.10 + rnd2() * 0.34, dep: 0.045 + rnd2() * 0.075 });
+  }
+  const colors = [];
+  const col = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    nrm.copy(v).normalize();
+    let r = 1, pit = 1;
+    for (const w of waves) r += w.a * Math.sin(nrm.dot(w.d) * w.f + w.p);
+    r += 0.012 * Math.sin(nrm.x * 21.3 + nrm.z * 17.7);   /* 细颗粒，靠近看才有的毛糙 */
+    for (const c of craters) {
+      const ang = Math.acos(Math.max(-1, Math.min(1, nrm.dot(c.d))));
+      if (ang < c.R) {
+        const t = ang / c.R;
+        r -= c.dep * Math.pow(Math.cos(t * Math.PI * 0.5), 1.5);
+        /* 坑口一圈隆起，光打上去有个亮边，才有被砸过的样子 */
+        if (t > 0.80) r += c.dep * 0.30 * (1 - Math.abs(t - 0.90) / 0.10);
+        /* 坑里压暗（等于给石头烘了一层阴影），远看也有坑 */
+        pit *= 1 - 0.52 * Math.pow(Math.cos(Math.min(1, t * 1.05) * Math.PI * 0.5), 1.2);
+        if (t > 0.82) pit *= 1 + 0.10 * (1 - Math.abs(t - 0.91) / 0.09);
+      }
+    }
+    v.multiplyScalar(r);
+    pos.setXYZ(i, v.x, v.y, v.z);
+    /* 斑驳：让石头表面有明暗块，不像塑料球（两层不同频率，避免出现条带） */
+    const m = 0.70
+      + 0.19 * Math.sin(nrm.x * 5.3 + nrm.y * 3.9 + nrm.z * 6.1)
+      + 0.11 * Math.sin(nrm.z * 11.7 - nrm.y * 9.3 + nrm.x * 7.9 + 2.1)
+      + 0.05 * Math.sin(nrm.x * 23.0 + nrm.y * 19.0);
+    const mm = Math.max(0.30, m * pit);
+    col.setRGB(mm, mm * 0.985, mm * 0.95);
+    colors.push(col.r, col.g, col.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  rockGeoCache[key] = geo;
+  return geo;
+}
+
+const geoCache = {};
+function enemyGeometry(type) {
+  if (geoCache[type]) return geoCache[type];
+  const def = ENEMY[type];
+  let geo;
+  if (def.flare) {
+    geo = new THREE.SphereGeometry(1, 16, 12);
+  } else if (def.nebula || def.storm) {
+    geo = new THREE.IcosahedronGeometry(1, 2);
+  } else if (def.ice) {
+    geo = new THREE.IcosahedronGeometry(1, 2);
+    const posAttr = geo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(posAttr, i);
+      v.multiplyScalar(1 + (Math.random() - 0.5) * 0.10);
+      posAttr.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+  } else {
+    /* 石头：跟小行星带一样的带坑带斑的岩壳 */
+    geo = rockGeo(type.charCodeAt(0) * 3.1 + type.length * 7.7, 40, 26);
+  }
+  geoCache[type] = geo;
+  return geo;
+}
+function enemyMaterial(type) {
+  const def = ENEMY[type];
+  if (def.flare) return new THREE.MeshBasicMaterial({ color: def.color });
+  if (def.nebula) return new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false });
+  if (def.storm) return new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.72 });
+  if (def.ice) return new THREE.MeshPhysicalMaterial({ color: def.color, metalness: 0.05, roughness: 0.12, transmission: 0.5, thickness: 0.8, emissive: 0x2a6a8a, emissiveIntensity: 0.35, transparent: true, opacity: 0.92, flatShading: true });
+  /* 顶点色 × 基础色：石头有明暗块，但整体还是这颗石头的颜色 */
+  const c = new THREE.Color(def.color).multiplyScalar(1.15);
+  return new THREE.MeshStandardMaterial({
+    color: c, vertexColors: true, metalness: 0.06, roughness: 0.92,
+    emissive: def.color, emissiveIntensity: 0.16
+  });
+}
+
+const enemies = [];
+/* 石头按大小挑细分：小的少点面省性能，大的多点面才不糊 */
+function rockSegs(r) {
+  if (r > 0.50) return [64, 40];
+  if (r > 0.25) return [46, 30];
+  return [30, 20];
+}
+/* 同一类石头准备 3 个外形，出来不会千篇一律 */
+function rockVariantGeo(def, type, r, v) {
+  const segs = rockSegs(r);
+  const base = type.charCodeAt(0) * 3.1 + type.length * 7.7;
+  return rockGeo(base + v * 13.3, segs[0], segs[1]);
+}
+function spawnEnemy(type, opt) {
+  opt = opt || {};
+  const def = ENEMY[type];
+  const r = def.r * (opt.scale || 1);
+  const g = new THREE.Group();
+
+  const isRock = !def.flare && !def.nebula && !def.storm && !def.ice;
+  let mesh;
+  if (def.nebula) {
+    mesh = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlow(def.color), color: def.color, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.42
+    }));
+    mesh.scale.setScalar(r * 3.4);
+  } else if (isRock) {
+    mesh = new THREE.Mesh(rockVariantGeo(def, type, r, (Math.random() * 3) | 0), enemyMaterial(type));
+    mesh.scale.setScalar(r);
+    mesh.rotation.set(rand(0, 6.28), rand(0, 6.28), rand(0, 6.28));
+  } else {
+    mesh = new THREE.Mesh(enemyGeometry(type), enemyMaterial(type));
+    mesh.scale.setScalar(r);
+    /* 每颗石头转个随机角度，别长得一模一样 */
+    mesh.rotation.set(rand(0, 6.28), rand(0, 6.28), rand(0, 6.28));
+  }
+  g.add(mesh);
+
+  if (def.trail || def.flare) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlow(def.flare ? 0xffb347 : 0x9fc4ff), transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: def.flare ? 0.85 : 0.5
+    }));
+    s.scale.setScalar(r * (def.flare ? 5.0 : 3.4));
+    g.add(s);
+  }
+
+  /* 彗尾：一块被拉长的渐变面片，跟着飞行方向拖在后面 */
+  const tails = [];
+  if (def.comet) {
+    const tail = makeTail(def.color, r * 15, r * 2.4, 0.62);
+    tail.position.z = -0.03;
+    g.add(tail);
+    tails.push({ mesh: tail, off: 1.15 });
+  }
+  if (!def.flare && !def.nebula && !def.storm) {
+    /* 每颗石头外侧都带一点尾：光晕不再是死圆，像在飞 */
+    const soft = makeTail(def.color, r * 8.5, r * 2.0, def.ice ? 0.20 : 0.26);
+    soft.position.z = -0.02;
+    g.add(soft);
+    tails.push({ mesh: soft, off: 1.0 });
+  }
+  if (def.nebula || def.storm) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlow(def.color), transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, opacity: 0.5
+    }));
+    s.scale.setScalar(r * 2.6);
+    g.add(s);
+  } else {
+    /* 每颗石头外边都套一圈淡淡的白光，羽化贴边 */
+    g.add(makeHalo(r, def.flare ? 0.5 : 0.62));
+  }
+
+  // 危险提示光晕：比我大的敌人亮起橙红色微光
+  const warn = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: getGlow(0xff6a3a), transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: 0
+  }));
+  warn.scale.setScalar(r * 3.6);
+  warn.visible = false;
+  g.add(warn);
+
+  const hw = worldW * 0.5 + 1.0, hh = worldH * 0.5 + 1.0;
+  let sx, sy;
+  if (Math.random() < 0.5) { sx = rand(-hw, hw); sy = (Math.random() < 0.5 ? -1 : 1) * hh; }
+  else { sy = rand(-hh, hh); sx = (Math.random() < 0.5 ? -1 : 1) * hw; }
+  g.position.set(sx, sy, 0);
+  lScene.add(g);
+
+  const ta = Math.random() * Math.PI * 2;
+  const tr = planetR() * Math.sqrt(Math.random()) * 0.72;
+  const tx = Math.cos(ta) * tr, ty = Math.sin(ta) * tr;
+  const dx = tx - g.position.x, dy = ty - g.position.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const spdMul = opt.speedMul || 1;
+
+  const e = {
+    type, def, group: g, mesh, r, warn, tails,
+    pos: g.position, dir: new THREE.Vector2(dx / len, dy / len),
+    spd: def.spd * spdMul * modeFactor() * 0.55,
+    hp: def.hp || 1, maxHp: def.hp || 1,
+    drainT: 0, dead: false, born: 0
+  };
+  enemies.push(e);
+  return e;
+}
+
+/* 尾巴朝向：永远拖在飞行方向后面，并略微跟着滚一点，看着是活的 */
+function updateComet(e) {
+  if (!e.tails || !e.tails.length) return;
+  const a = Math.atan2(-e.dir.y, -e.dir.x);
+  for (const t of e.tails) {
+    t.mesh.rotation.z = a;
+    t.mesh.position.x = -e.dir.x * e.r * t.off;
+    t.mesh.position.y = -e.dir.y * e.r * t.off;
+  }
+}
+
+function removeEnemy(e, i) {
+  e.dead = true;
+  lScene.remove(e.group);
+  e.mesh.material.dispose();
+  e.group.traverse(o => { if (o.material && o.material !== e.mesh.material) o.material.dispose(); });
+  enemies.splice(i, 1);
+}
+
+/* 整场清空：必须同时从场景里摘掉，否则残留的石头会冻结在画面上，
+   之后每一关都看得见、还吃不了（以前首页返回只清了数组） */
+function clearEnemies() {
+  for (const e of enemies) {
+    lScene.remove(e.group);
+    e.dead = true;
+    try {
+      e.group.traverse(o => { if (o.material && o.material.dispose) o.material.dispose(); });
+    } catch (err) {}
+  }
+  enemies.length = 0;
+}
+
+/* ==========================================================
+   9. 关卡状态
+   ========================================================== */
+const L = {
+  active: false, idx: 0, def: null,
+  lives: 0, maxLives: 0,
+  wave: 0, waveTotal: 0,
+  phase: 'idle',          // idle | prep | wave | inter | over
+  t: 0, queue: [], waveTime: 0,
+  interLeft: 0, trickleT: 0,
+  kills: 0, score: 0, combo: 0, comboT: 0,
+  planetHits: 0, shake: 0, cleared: false
+};
+
+function modeFactor() {
+  return save.mode === 'hand' ? 0.80 : 1.15;
+}
+
+function buildWavePlan(li, wi, total) {
+  const pool = UNLOCK[li];
+  const isHand = save.mode === 'hand';
+  const scale = 1 + 0.09 * li;
+  let count = Math.round((4 + wi * 1.9) * scale);
+  if (isHand) count = Math.max(4, Math.round(count * 0.88));
+  const dur = Math.min(19, 8.5 + wi * 1.5);
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    let type = pickWeight(pool);
+    if (type === 'nebula' && list.some(x => x.type === 'nebula')) type = 'rock';
+    list.push({ type, t: Math.max(0, (i / count) * dur + rand(-0.5, 0.5)) });
+  }
+  const last = wi === total - 1;
+  if (last) {
+    if (li === 7) for (let i = 0; i < 16; i++) list.push({ type: 'ringbit', t: dur * 0.45 + i * 0.14 });
+    if (li === 8) list.push({ type: 'spot', t: 1.0 });
+    if (li === 9) {
+      for (let i = 0; i < 4; i++) list.push({ type: 'flareL', t: 1.5 + i * 2.6 });
+      for (let i = 0; i < 8; i++) list.push({ type: 'flareS', t: 1.0 + i * 1.4 });
+    }
+  }
+  list.sort((a, b) => a.t - b.t);
+  return { list, dur };
+}
+function pickWeight(pool) {
+  let total = 0;
+  for (const t of pool) total += (WEIGHT[t] || 1);
+  let r = Math.random() * total;
+  for (const t of pool) { r -= (WEIGHT[t] || 1); if (r <= 0) return t; }
+  return pool[0];
+}
+function wavePreview(list, en) {
+  const map = {};
+  for (const s of list) map[s.type] = (map[s.type] || 0) + 1;
+  return Object.keys(map).sort((a, b) => map[b] - map[a]).slice(0, 3)
+    .map(k => en ? `${ENEMY[k].nameEn || ENEMY[k].name} ×${map[k]}` : `${ENEMY[k].name} ×${map[k]}`)
+    .join(en ? ', ' : '、');
+}
+
+function startLevel(idx) {
+  const def = LEVELS[idx];
+  initAudio();
+  bgmPlay('battle');
+  S.state = 'level';
+  paused = false;
+  document.body.classList.remove('paused');
+  L.active = true; L.idx = idx; L.def = def;
+  L.maxLives = def.lives; L.lives = def.lives;
+  L.wave = 0; L.waveTotal = def.waves;
+  L.phase = 'prep'; L.t = 0; L.queue = []; L.waveTime = 0;
+  L.interLeft = 4; L.trickleT = 0;
+  L.kills = 0; L.score = 0; L.combo = 0; L.comboT = 0;
+  L.planetHits = 0; L.shake = 0; L.cleared = false;
+
+  clearEnemies();
+
+  buildPlayer(stageOf(save.growth), true);
+  player.pos.set(0, -planetR() * 0.05);
+  player.target.copy(player.pos);
+
+  for (const p of hubPlanets) p.label.style.display = 'none';
+  showBackground(def);
+
+  $('statusPanel').classList.remove('hide');
+  $('abilityBar').classList.remove('hide');
+  $('dock').classList.remove('hide');
+  $('hubTop').classList.add('hide');
+  $('hubLevels').classList.add('hide');
+  $('hubIcons').classList.add('hide');
+  $('hubHelp').classList.add('hide');
+  document.body.classList.remove('hubMode');
+  setCodexMode(false);
+  updateHUD();
+
+  toast(T(`守卫${def.name} · 共 ${def.waves} 波`, `Defend ${def.en} · ${def.waves} waves`), 2200);
+}
+
+let bgTok = 0, bgGuard = 0, bgStillT = 0;
+function hubUrl() {
+  return 'tyx/solar-system.html?mode=hub&lang=' +
+    (save.lang === 'en' ? 'en' : 'zh') + '&v=16';
+}
+window.__bgState = 'idle';
+addEventListener('message', e => {
+  const d = e.data || {};
+  if (d && d.cmd === 'pick') { hubPick(d.name); return; }
+  if (d && d.cmd === 'hub-ready') {
+    const fr = $('bgFrame');
+    try { fr.contentWindow.postMessage({ cmd: 'hubstate', unlocked: save.unlocked }, '*'); } catch (e) {}
+    return;
+  }
+  if (typeof d.cmd === 'string' && d.cmd.indexOf('planet-') === 0) {
+    window.__bgState = d.cmd;
+    if (d.cmd === 'planet-3d-ok') {
+      const st0 = $('bgStill'); if (st0) st0.classList.remove('on');
+    }
+    if (d.cmd === 'planet-3d-lost' || d.cmd === 'planet-3d-missing') {
+      const fr = $('bgFrame');
+      if (fr) fr.classList.remove('on');
+      const st = $('bgStill');
+      if (st) st.classList.add('on');
+    }
+  }
+}, { passive: true });
+/* 首页点行星 → 直接进关（原版太阳系页把点击转成消息发过来） */
+const HUB_PICK = {
+  '月球': 0, '水星': 1, '火星': 2, '金星': 3, '地球': 4,
+  '海王星': 5, '天王星': 6, '土星': 7, '木星': 8, '太阳': 9,
+  'Moon': 0, 'Mercury': 1, 'Mars': 2, 'Venus': 3, 'Earth': 4,
+  'Neptune': 5, 'Uranus': 6, 'Saturn': 7, 'Jupiter': 8, 'Sun': 9
+};
+function hubPick(name) {
+  if (!name) return;
+  if (name === '小行星带' || name === 'Asteroid Belt') { startBelt(); return; }
+  const idx = HUB_PICK[name];
+  if (idx === undefined) {
+    toast(T(`「${name}」这关还在路上 · 先守其他星球`, `"${name}" is not ready yet · defend another planet`), 2000);
+    return;
+  }
+  if (idx > save.unlocked) {
+    const next = Math.min(save.unlocked, LEVELS.length - 1);
+    toast(T(`「${LEVELS[idx].name}」是第 ${idx + 1} 关 · 先打第 ${next + 1} 关「${LEVELS[next].name}」`,
+      `${LEVELS[idx].en} is level ${idx + 1} · clear level ${next + 1} (${LEVELS[next].en}) first`), 2600);
+    return;
+  }
+  startLevel(idx);
+}
+
+function showBackground(def) {
+  const f = $('bgFrame');
+  const url = 'tyx/' + def.file + '?mode=game';
+  const _z = def.zoom || 1;
+  const _tx = -(def.ox || 0) * window.innerWidth;
+  const _ty = -(def.oy || 0) * window.innerHeight;
+  f.style.maskImage = ''; f.style.webkitMaskImage = '';
+  f.style.transform = 'translate(' + _tx.toFixed(1) + 'px,' + _ty.toFixed(1) + 'px) scale(' + _z + ')';
+  const tok = ++bgTok;
+  window.__bgState = 'pending';
+  // 原图 3D 优先：先不显示静态图，1.6 秒内 3D 没起来才用静态图垫底
+  const still = $('bgStill');
+  if (still) { still.classList.remove('on'); still.src = 'bg/' + LEVELS.indexOf(def) + '.jpg'; }
+  clearTimeout(bgStillT);
+  bgStillT = setTimeout(() => {
+    if (window.__bgState !== 'planet-3d-ok') { const s = $('bgStill'); if (s) s.classList.add('on'); }
+  }, 1600);
+  const tip = $('bgWait');
+  if (tip) { tip.textContent = T('正在载入 ' + def.name + ' 实景', 'Loading ' + def.en + ' …'); tip.classList.add('on'); }
+  f.onload = () => { if (tok === bgTok && $('bgWait')) $('bgWait').classList.remove('on'); };
+  f.src = url;
+  requestAnimationFrame(() => f.classList.add('on'));
+  clearTimeout(bgGuard);
+  bgGuard = setTimeout(() => { const t = $('bgWait'); if (t) t.classList.remove('on'); }, 6000);
+}
+
+function startWave(wi) {
+  L.wave = wi + 1;
+  L.phase = 'wave';
+  L.waveTime = 0;
+  const plan = buildWavePlan(L.idx, wi, L.waveTotal);
+  L.queue = plan.list;
+  L.waveDur = plan.dur;
+  const tip = $('waveTip');
+  tip.innerHTML = T(`第 <b>${L.wave}</b> 波 · ${wavePreview(plan.list)}`, `Wave <b>${L.wave}</b> · ${wavePreview(plan.list, true)}`);
+  tip.classList.add('on');
+  setTimeout(() => { if (L.phase === 'wave') tip.classList.remove('on'); }, 2600);
+  updateHUD();
+  beep(220, 0.3, 'triangle', 0.06, 330);
+}
+
+function endWave() {
+  if (L.wave >= L.waveTotal) { finishLevel(true); return; }
+  L.phase = 'inter';
+  L.interLeft = 10;
+  L.trickleT = 0;
+  const nextPlan = buildWavePlan(L.idx, L.wave, L.waveTotal);
+  const tip = $('waveTip');
+  tip.innerHTML = T(`波次结束 · <span class="count">10</span> 秒后 第 <b>${L.wave + 1}</b> 波：${wavePreview(nextPlan.list)}`,
+    `Wave cleared · wave <b>${L.wave + 1}</b> in <span class="count">10</span>s: ${wavePreview(nextPlan.list, true)}`);
+  tip.classList.add('on');
+  beep(520, 0.22, 'sine', 0.06, 700);
+}
+
+function finishLevel(win) {
+  if (!L.active) return;
+  L.active = false;
+  L.phase = 'over';
+  $('waveTip').classList.remove('on');
+
+  /* 外壳是一关一张券，这关打完就消耗掉 */
+  if (save.skinUses > 0) {
+    save.skinUses--;
+    if (save.skinUses <= 0) { save.skinUses = 0; save.skin = 'rock'; }
+    saveGame();
+  }
+
+  if (win) {
+    const remain = L.lives;
+    const full = L.maxLives;
+    let star = 1;
+    if (remain >= full) star = 3;
+    else if (remain >= full - 2) star = 2;
+    const prev = save.stars[L.def.key] || 0;
+    save.stars[L.def.key] = Math.max(prev, star);
+    if (L.idx === save.unlocked) save.unlocked = Math.min(LEVELS.length - 1, save.unlocked + 1);
+    saveGame();
+    sfxStar();
+    showResult(true, star);
+    emitRing(0, 0, 0xffd479, planetR() * 2.6, 1.4, 1);
+    emit(0, 0, 0xffd479, 60, 9, 1.2, 0.3);
+  } else {
+    explodePlanet();
+    playSfx('lose');
+    showResult(false, 0);
+  }
+}
+
+function explodePlanet() {
+  const r = planetR();
+  emit(0, 0, 0xff6a2a, 90, 14, 1.6, 0.45);
+  emit(0, 0, 0xffd479, 50, 9, 1.2, 0.32);
+  emitRing(0, 0, 0xff8844, r * 3.4, 1.5, 2);
+  emitRing(0, 0, 0xffd479, r * 2.2, 1.0, 1);
+  L.shake = 1.6;
+  sfxHit();
+  const fl = $('flash');
+  fl.style.opacity = '1';
+  setTimeout(() => { fl.style.opacity = '0'; }, 260);
+  for (let i = 0; i < 24; i++) {
+    const a = Math.random() * Math.PI * 2;
+    emit(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6, 0xffb06a, 2, 6, 1.4, 0.38);
+  }
+}
+
+function damagePlanet(x, y) {
+  if (save.shop.shield > 0) {
+    save.shop.shield--;
+    saveGame();
+    toast(T('行星护盾抵挡了一次撞击', 'Planet shield blocked one hit'), 1500);
+    emitRing(x, y, 0x6fe3ff, 3.4, 0.7, 1);
+    emit(x, y, 0x6fe3ff, 18, 6, 0.6, 0.22);
+    updateShopList();
+    updateHUD();
+    return;
+  }
+  L.lives--;
+  L.planetHits++;
+  updateHUD();
+  sfxHit();
+
+  emit(x, y, 0xffd479, 26, 7.5, 0.9, 0.26);
+  emit(x, y, 0xff7a3a, 16, 5.5, 1.1, 0.3);
+  emitRing(x, y, 0xffb347, 3.0, 0.65, 1);
+  L.shake = Math.min(1.0, 0.55 + L.planetHits * 0.1);
+
+  const fl = $('flash');
+  fl.style.opacity = '0.85';
+  setTimeout(() => { fl.style.opacity = '0'; }, 180);
+
+  // 命格碎裂动画
+  const row = $('livesRow');
+  const cells = row.children;
+  if (cells[L.lives]) { cells[L.lives].classList.add('gone'); }
+
+  if (L.lives <= 0) { finishLevel(false); }
+}
+
+/* ==========================================================
+   10. 玩家动作
+   ========================================================== */
+function pedalKey(dt) {
+  const k = save.mode === 'hand' ? 10.5 : 22;
+  const f = 1 - Math.exp(-k * dt);
+  const px = player.pos.x, py = player.pos.y;
+  player.pos.x = lerp(player.pos.x, player.target.x, f);
+  player.pos.y = lerp(player.pos.y, player.target.y, f);
+  player.group.position.x = player.pos.x;
+  player.group.position.y = player.pos.y;
+
+  /* 尾巴跟着实际位移走：停住就收起来，跑起来才拖影子 */
+  const vx = player.pos.x - px, vy = player.pos.y - py;
+  const vlen = Math.hypot(vx, vy);
+  if (player.tail) {
+    if (vlen > 0.0016) {
+      const ang = Math.atan2(-vy, -vx);
+      player.tail.rotation.z = lerp(player.tail.rotation.z, ang, 1 - Math.exp(-18 * dt));
+      player.tail.visible = true;
+      const k2 = Math.min(1, vlen / (dt * 5.5));
+      player.tail.material.opacity = 0.10 + 0.30 * k2;
+    } else {
+      player.tail.material.opacity = Math.max(0, player.tail.material.opacity - dt * 1.6);
+      if (player.tail.material.opacity <= 0.01) player.tail.visible = false;
+    }
+  }
+
+  player.spin += dt * 0.55;
+  if (player.mesh) {
+    player.mesh.rotation.y = player.spin;
+    player.mesh.rotation.x = player.spin * 0.62;
+  }
+  if (player.aura) {
+    player.aura.rotation.z -= dt * 1.6;
+    player.aura.material.opacity = 0.18 + 0.22 * Math.abs(Math.sin(player.spin * 1.4));
+  }
+  if (player.pulse > 0) {
+    player.pulse = Math.max(0, player.pulse - dt * 2.2);
+    if (player.halo) player.halo.scale.setScalar(player.radius * (6.2 + player.pulse * 1.6));
+  }
+  player.light.intensity = 1.85 + Math.sin(player.spin * 3) * 0.15;
+}
+
+function absorbRadius() {
+  return player.radius + (save.shop.magnet || 0) * 0.06;
+}
+
+function tryAbsorb(e) {
+  const score = Math.round(e.def.score * (1 + Math.min(L.combo, 5) * 0.08));
+  L.combo++; L.comboT = 2.4;
+  L.kills++;
+  L.score += score;
+  save.coins += score;
+  save.growth += score * 1.15;
+  sfxAbsorb(stageOf(save.growth));
+  emit(e.pos.x, e.pos.y, e.def.color, 12, 4.5, 0.5, 0.18);
+  emit(player.pos.x, player.pos.y, activeSkin().glow, 6, 3, 0.35, 0.16);
+  saveGame();
+  updateHUD();
+}
+
+function playerTakeHit(e) {
+  /* 只有外壳能减伤，跟大小无关 */
+  const cut = activeSkin().reduce;
+  const dmg = e.def.dmg;
+  const lossG = Math.round(dmg * 55 * (1 - cut));
+  const lossC = Math.round(dmg * 40 * (1 - cut));
+  save.growth = Math.max(0, save.growth - lossG);
+  save.coins = Math.max(0, save.coins - lossC);
+  if (cut >= 1) toast(T('黄金外壳 · 这一下不掉分', 'Gold shell · no score loss'), 1200);
+  L.combo = 0;
+  saveGame();
+  emit(player.pos.x, player.pos.y, 0xff5a3a, 22, 6, 0.7, 0.24);
+  emitRing(player.pos.x, player.pos.y, 0xff6a3a, 2.2, 0.5, 1);
+  L.shake = Math.min(1.1, L.shake + 0.45);
+  sfxHit();
+  updateHUD();
+}
+
+function pinchTargets() {
+  return enemies.filter(e => e.def.eat <= PLAYER_EATS && !e.dead);
+}
+
+function doPinch() {
+  if (!L.active || L.phase === 'over') return;
+  if (input.pinchCd > 0) return;
+  input.pinchCd = 0.6;
+  const reach = player.radius + 2.3;
+  let best = null, bestD = 1e9;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (e.def.eat > PLAYER_EATS) continue;
+    const d = Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y);
+    if (d < reach + e.r && d < bestD) { bestD = d; best = e; }
+  }
+  emitRing(player.pos.x, player.pos.y, 0xffffff, player.radius * 3.2, 0.28, 1);
+  if (!best) { beep(140, 0.12, 'sine', 0.03); return; }
+  const i = enemies.indexOf(best);
+  const s = Math.round(best.def.score * 0.6);
+  L.kills++; L.score += s; save.coins += s; save.growth += s * 0.35;
+  emit(best.pos.x, best.pos.y, 0xffffff, 14, 6, 0.5, 0.2);
+  emit(best.pos.x, best.pos.y, best.def.color, 10, 4, 0.6, 0.24);
+  removeEnemy(best, i);
+  if (!playSfx('crush')) beep(880, 0.09, 'square', 0.05, 300);
+  saveGame(); updateHUD();
+}
+
+function sonarRadius() { return 6.0 + (save.shop.sonar || 0) * 1.3; }
+function sonarCd() { return [6, 5, 4][Math.max(0, (save.shop.sonar || 0) - 1)] || 6; }
+
+function doShock() {
+  if (!L.active || L.phase === 'over') return;
+  if (!save.shop.sonar) { toast(T('超声波还没买，去商店解锁', 'Shockwave not unlocked — buy it in the shop'), 1600); return; }
+  if (input.shockCd > 0) return;
+  input.shockCd = sonarCd();
+  const R = sonarRadius();
+  emitRing(player.pos.x, player.pos.y, 0x8fd8ff, R, 0.55, 2);
+  emitRing(player.pos.x, player.pos.y, 0xffffff, R * 0.7, 0.4, 1);
+  L.shake = Math.min(1.0, L.shake + 0.25);
+  sfxShock();
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.dead) continue;
+    const d = Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y);
+    if (d <= R + e.r) {
+      e.hp--;
+      if (e.hp <= 0) {
+        L.kills++; L.score += Math.round(e.def.score * 0.3);
+        save.coins += Math.round(e.def.score * 0.3);
+        emit(e.pos.x, e.pos.y, 0xbfe9ff, 14, 6, 0.5, 0.2);
+        removeEnemy(e, i);
+      } else {
+        emit(e.pos.x, e.pos.y, 0xffffff, 8, 4, 0.35, 0.16);
+      }
+    }
+  }
+  saveGame(); updateHUD();
+}
+
+function doClear() {
+  if (!L.active || L.phase === 'over') return;
+  if ((save.shop.clear || 0) <= 0) { toast(T('清屏次数用完了，去商店补充', 'No clears left — restock in the shop'), 1700); return; }
+  save.shop.clear--;
+  saveGame();
+  const fl = $('flash');
+  fl.style.opacity = '1';
+  setTimeout(() => { fl.style.opacity = '0'; }, 220);
+  emitRing(0, 0, 0xffffff, Math.hypot(worldW, worldH) * 0.75, 1.1, 3);
+  emit(0, 0, 0xffffff, 70, 16, 0.9, 0.34);
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    emit(e.pos.x, e.pos.y, 0xffffff, 8, 6, 0.5, 0.2);
+    L.kills++;
+    removeEnemy(e, i);
+  }
+  sfxClear();
+  updateHUD(); updateShopList();
+}
+
+/* ==========================================================
+   11. 更新循环（关卡）
+   ========================================================== */
+function updateLevel(dt) {
+  if (!L.active) return;
+  L.t += dt;
+
+  if (L.comboT > 0) { L.comboT -= dt; if (L.comboT <= 0) L.combo = 0; }
+
+  // 阶段推进
+  if (L.phase === 'prep') {
+    L.interLeft -= dt;
+    const tip = $('waveTip');
+    if (L.interLeft > -1) {
+      tip.classList.add('on');
+      tip.innerHTML = T(`守卫 <b>${L.def.name}</b> · <span class="count">${Math.max(0, Math.ceil(L.interLeft))}</span> 秒后来袭`,
+        `Defend <b>${L.def.en}</b> · incoming in <span class="count">${Math.max(0, Math.ceil(L.interLeft))}</span>s`);
+    }
+    if (L.interLeft <= 0) startWave(0);
+  } else if (L.phase === 'wave') {
+    L.waveTime += dt;
+    while (L.queue.length && L.waveTime >= L.queue[0].t) {
+      const s = L.queue.shift();
+      spawnEnemy(s.type);
+    }
+    if (!L.queue.length && enemies.length === 0 && L.waveTime > 2.2) endWave();
+  } else if (L.phase === 'inter') {
+    L.interLeft -= dt;
+    const tip = $('waveTip');
+    tip.classList.add('on');
+    tip.innerHTML = T(`波次结束 · <span class="count">${Math.max(0, Math.ceil(L.interLeft))}</span> 秒后 第 <b>${L.wave + 1}</b> 波`,
+      `Wave cleared · wave <b>${L.wave + 1}</b> in <span class="count">${Math.max(0, Math.ceil(L.interLeft))}</span>s`);
+    // 波间飘入小碎石
+    L.trickleT -= dt;
+    if (L.trickleT <= 0) {
+      L.trickleT = 0.75;
+      const e = spawnEnemy('debris', { speedMul: 0.55 });
+      if (e) e.atPlanet = true; // 波间碎石不伤星球
+    }
+    if (L.interLeft <= 0) { startWave(L.wave); }
+  }
+
+  // 敌方推进
+  const pr = planetR();
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.dead) continue;
+    e.born += dt;
+    e.pos.x += e.dir.x * e.spd * dt;
+    e.pos.y += e.dir.y * e.spd * dt;
+    if (e.mesh) { e.mesh.rotation.x += dt * 0.9; e.mesh.rotation.y += dt * 0.7; }
+    updateComet(e);
+    if (e.warn) {
+      const dangerous = e.def.eat > PLAYER_EATS && !e.atPlanet;
+      e.warn.visible = dangerous;
+      if (dangerous) e.warn.material.opacity = 0.26 + 0.13 * Math.sin(performance.now() * 0.006 + e.born * 3);
+    }
+
+    // 星云 / 大红斑：持续啃行星
+    if (e.def.nebula || e.def.storm) {
+      e.drainT -= dt;
+      if (e.drainT <= 0) {
+        e.drainT = e.def.storm ? 1.5 : 2.0;
+        if (!e.atPlanet && e.pos.length() < pr * 1.6) {
+          L.lives--; L.planetHits++;
+          updateHUD();
+          emitRing(e.pos.x * 0.4, e.pos.y * 0.4, 0x9a6fe0, 2.2, 0.5, 1);
+          L.shake = Math.min(1, L.shake + 0.2);
+          if (L.lives <= 0) { finishLevel(false); return; }
+        }
+      }
+    }
+
+    if (e.atPlanet) {
+      // 波间碎石：飞到行星就消失，不扣命
+      if (e.pos.length() < pr * 0.98) { removeEnemy(e, i); continue; }
+    } else if (e.pos.length() < pr * 0.96) {
+      damagePlanet(e.pos.x * 0.96, e.pos.y * 0.96);
+      removeEnemy(e, i);
+      if (!L.active) return;
+      continue;
+    }
+
+    // 玩家碰撞
+    const ddx = e.pos.x - player.pos.x, ddy = e.pos.y - player.pos.y;
+    const d = Math.hypot(ddx, ddy);
+    if (d < absorbRadius() + e.r * 0.9) {
+      if (e.def.eat <= PLAYER_EATS) {
+        if (e.def.nebula || e.def.storm) {
+          playerTakeHit(e);
+          removeEnemy(e, i);
+        } else {
+          tryAbsorb(e);
+          removeEnemy(e, i);
+        }
+      } else {
+        playerTakeHit(e);
+        emit(e.pos.x, e.pos.y, e.def.color, 12, 5, 0.6, 0.22);
+        removeEnemy(e, i);
+      }
+      continue;
+    }
+  }
+
+  // 冷却
+  input.pinchCd = Math.max(0, input.pinchCd - dt);
+  input.shockCd = Math.max(0, input.shockCd - dt);
+
+  updateParticles(dt);
+  updateRings(dt);
+
+  // 抖动
+  if (L.shake > 0) {
+    L.shake = Math.max(0, L.shake - dt * 1.6);
+    const s = L.shake * 0.55;
+    lCam.position.x = (Math.random() - 0.5) * s;
+    lCam.position.y = (Math.random() - 0.5) * s;
+  } else {
+    lCam.position.x = lerp(lCam.position.x, 0, 0.2);
+    lCam.position.y = lerp(lCam.position.y, 0, 0.2);
+  }
+  lCam.position.z = CAM_Z;
+}
+/* ==========================================================
+   12. 首页：太阳系总览
+   ========================================================== */
+const hubScene = new THREE.Scene();
+const hubCam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 800);
+hubCam.position.set(0, 0, 26);
+
+function buildStars() {
+  const N = 1400;
+  const pos = new Float32Array(N * 3);
+  const col = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const r = 40 + Math.random() * 90;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = r * Math.sin(ph) * Math.sin(th);
+    pos[i * 3 + 2] = r * Math.cos(ph) - 40;
+    const c = 0.6 + Math.random() * 0.4;
+    col[i * 3] = c; col[i * 3 + 1] = c * (0.9 + Math.random() * 0.1); col[i * 3 + 2] = 1;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.PointsMaterial({ size: 0.55, map: getGlow(0xffffff), vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+  hubScene.add(new THREE.Points(g, m));
+}
+buildStars();
+
+hubScene.add(new THREE.AmbientLight(0x8899cc, 0.85));
+const hubSunLight = new THREE.PointLight(0xffd9a0, 320, 120, 2);
+hubScene.add(hubSunLight);
+const hubFill = new THREE.DirectionalLight(0x8899ff, 0.55);
+hubFill.position.set(-6, 8, 12);
+hubScene.add(hubFill);
+
+/* 程序化行星贴图 */
+function planetTexture(level) {
+  const W = 512, H = 256;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  const col = new THREE.Color(level.color);
+  const hex = v => { const cc = col.clone().multiplyScalar(v); return `rgb(${cc.r * 255 | 0},${cc.g * 255 | 0},${cc.b * 255 | 0})`; };
+  x.fillStyle = hex(1); x.fillRect(0, 0, W, H);
+
+  const gas = ['venus', 'neptune', 'uranus', 'saturn', 'jupiter'].includes(level.key);
+  if (gas) {
+    const bands = level.key === 'jupiter' ? 16 : 10;
+    for (let i = 0; i < bands; i++) {
+      const y = (i / bands) * H;
+      const v = 0.72 + Math.random() * 0.55;
+      x.fillStyle = hex(v);
+      x.globalAlpha = 0.75;
+      x.beginPath();
+      const hh = H / bands;
+      x.moveTo(0, y);
+      for (let px = 0; px <= W; px += 16) {
+        const off = Math.sin(px * 0.02 + i) * 3.2;
+        x.lineTo(px, y + off);
+      }
+      x.lineTo(W, y + hh); x.lineTo(0, y + hh);
+      x.closePath(); x.fill();
+    }
+    x.globalAlpha = 1;
+    // 涡旋
+    for (let i = 0; i < 26; i++) {
+      const cx = Math.random() * W, cy = Math.random() * H;
+      const r = 6 + Math.random() * 26;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, hex(1.35)); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy, r * 1.7, r * 0.6, 0, 0, 7); x.fill();
+    }
+    if (level.key === 'jupiter') {
+      x.fillStyle = 'rgba(196,84,60,0.85)';
+      x.beginPath(); x.ellipse(W * 0.62, H * 0.63, 40, 18, 0, 0, 7); x.fill();
+    }
+  } else if (level.key === 'earth') {
+    x.fillStyle = '#1b4f97'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 26; i++) {
+      const cx = Math.random() * W, cy = 40 + Math.random() * (H - 80);
+      const r = 12 + Math.random() * 46;
+      x.fillStyle = Math.random() > 0.35 ? '#2f6b3a' : '#7d6a3f';
+      x.beginPath();
+      for (let a = 0; a < 12; a++) {
+        const ang = a / 12 * Math.PI * 2;
+        const rr = r * (0.6 + Math.random() * 0.6);
+        x[a ? 'lineTo' : 'moveTo'](cx + Math.cos(ang) * rr * 1.6, cy + Math.sin(ang) * rr);
+      }
+      x.closePath(); x.fill();
+    }
+    const g1 = x.createLinearGradient(0, 0, 0, 40);
+    g1.addColorStop(0, 'rgba(255,255,255,0.95)'); g1.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g1; x.fillRect(0, 0, W, 40);
+    const g2 = x.createLinearGradient(0, H, 0, H - 34);
+    g2.addColorStop(0, 'rgba(255,255,255,0.95)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g2; x.fillRect(0, H - 34, W, 34);
+    // 云
+    for (let i = 0; i < 40; i++) {
+      const cx = Math.random() * W, cy = Math.random() * H, r = 10 + Math.random() * 30;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+    }
+  } else if (level.key === 'sun') {
+    x.fillStyle = '#ffb347'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 160; i++) {
+      const cx = Math.random() * W, cy = Math.random() * H, r = 4 + Math.random() * 18;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, 'rgba(255,250,220,0.9)'); g.addColorStop(1, 'rgba(255,140,40,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+    }
+  } else {
+    // 岩石类：斑块 + 陨石坑
+    for (let i = 0; i < 120; i++) {
+      const cx = Math.random() * W, cy = Math.random() * H, r = 8 + Math.random() * 40;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, hex(0.72 + Math.random() * 0.5)); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+    }
+    for (let i = 0; i < 70; i++) {
+      const cx = Math.random() * W, cy = Math.random() * H, r = 2 + Math.random() * 9;
+      x.strokeStyle = 'rgba(0,0,0,0.28)'; x.lineWidth = 1 + Math.random();
+      x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+      x.fillStyle = 'rgba(255,255,255,0.07)';
+      x.beginPath(); x.arc(cx - r * 0.25, cy - r * 0.25, r * 0.7, 0, 7); x.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+const hubPlanets = [];
+function buildHub() {
+  const sunDef = LEVELS[9];
+  const sunGroup = new THREE.Group();
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55, 48, 32),
+    new THREE.MeshBasicMaterial({ map: planetTexture(sunDef) }));
+  sunGroup.add(sunMesh);
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: getGlow(0xffb347), transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: 0.9
+  }));
+  sunGlow.scale.setScalar(11);
+  sunGroup.add(sunGlow);
+  sunGroup.position.set(0, 0, 0);
+  hubScene.add(sunGroup);
+
+  const sunEntry = {
+    level: sunDef, idx: 9, group: sunGroup, mesh: sunMesh, halo: sunGlow, sun: true,
+    angle0: 0, orbit: 0, speed: 0, label: null
+  };
+  hubPlanets.push(sunEntry);
+
+  for (let i = 0; i < 9; i++) {
+    const def = LEVELS[i];
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      map: planetTexture(def), roughness: 0.9, metalness: 0.05
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(def.size, 40, 26), mat);
+    grp.add(mesh);
+
+    if (def.ring) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(def.size * 1.45, def.size * 2.35, 64),
+        new THREE.MeshBasicMaterial({ color: 0xe8d3a0, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -0.32;
+      grp.add(ring);
+    }
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlow(def.color), transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, opacity: 0.42
+    }));
+    halo.scale.setScalar(def.size * 5.2);
+    grp.add(halo);
+
+    // 轨道线
+    const orbit = 3.9 + i * 1.22;
+    const pts = [];
+    for (let a = 0; a <= 128; a++) {
+      const ang = a / 128 * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(ang) * orbit, Math.sin(ang) * orbit * 0.62, -0.2));
+    }
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0x415a9a, transparent: true, opacity: 0.30 })
+    );
+    hubScene.add(line);
+
+    hubScene.add(grp);
+    hubPlanets.push({
+      level: def, idx: i, group: grp, mesh, halo,
+      angle0: i * 0.78 + 0.4, orbit, speed: 0.055 + 0.012 * (9 - i),
+      label: null
+    });
+  }
+  hubPlanets.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'label';
+    document.body.appendChild(el);
+    p.label = el;
+  });
+}
+buildHub();
+window.__loadStep && window.__loadStep('正在生成星系图');
+
+function refreshHubStates() {
+  hubPlanets.forEach(p => {
+    const unlocked = p.idx <= save.unlocked;
+    const st = save.stars[p.level.key] || 0;
+    if (p.sun) {
+      p.mesh.material.color.setHex(unlocked ? 0xffffff : 0x3a3230);
+      p.halo.material.opacity = unlocked ? 0.9 : 0.10;
+      p.group.visible = true;
+      p.label.className = 'label' + (unlocked ? '' : ' locked');
+      p.label.innerHTML = T(p.level.name, p.level.en) + `<span class="st">${unlocked ? ('★'.repeat(st) + '☆'.repeat(3 - st)) : T('未开启', 'LOCKED')}</span>`;
+    } else {
+      p.mesh.material.color.setHex(unlocked ? 0xffffff : 0x2c3242);
+      p.mesh.material.emissive = new THREE.Color(unlocked ? 0x000000 : 0x000000);
+      p.halo.material.opacity = unlocked ? 0.42 : 0.06;
+      p.label.className = 'label' + (unlocked ? '' : ' locked');
+      p.label.innerHTML = T(p.level.name, p.level.en) +
+        `<span class="st">${unlocked ? ('★'.repeat(st) + '☆'.repeat(3 - st)) : T('未开启', 'LOCKED')}</span>`;
+    }
+  });
+  $('hubStars').textContent = totalStars();
+  $('hubStage').textContent = save.skinUses > 0
+    ? T(`${activeSkin().short} · ${save.skinUses} 关`, `${activeSkin().shortEn} · ${save.skinUses} lv`)
+    : T('岩石', 'Rock');
+  const bs = $('btnBelt');
+  bs.style.opacity = freeStars() > 0 ? '1' : '.45';
+  refreshLevelChips();
+}
+
+/* 首页右下角的关卡条：点一下就开打 */
+function refreshLevelChips() {
+  const row = $('hlRow');
+  if (!row) return;
+  row.innerHTML = '';
+  LEVELS.forEach((def, i) => {
+    const unlocked = i <= save.unlocked;
+    const st = (save.stars && save.stars[def.key]) || 0;
+    const b = document.createElement('button');
+    b.className = 'lvChip' + (unlocked ? '' : ' lock');
+    b.innerHTML = `<b>${T(def.name, def.en)}</b><i>${unlocked ? ('★'.repeat(st) + '☆'.repeat(3 - st)) : T('未开启', 'LOCKED')}</i>`;
+    b.onclick = () => {
+      if (!unlocked) { toast(T('先打通前面的关卡', 'Clear the earlier levels first'), 1400); return; }
+      if (S.state === 'level' && L.active) return;
+      startLevel(i);
+    };
+    row.appendChild(b);
+  });
+}
+
+function updateHub(dt) {
+  S.t += dt;
+  const lead = 0;
+  for (const p of hubPlanets) {
+    if (p.sun) {
+      p.group.rotation.y += dt * 0.05;
+      p.group.scale.setScalar(1 + Math.sin(S.t * 1.1) * 0.012);
+      continue;
+    }
+    const a = p.angle0 + S.t * p.speed;
+    p.group.position.set(Math.cos(a) * p.orbit, Math.sin(a) * p.orbit * 0.62, Math.sin(a) * 0.9);
+    p.group.rotation.y += dt * 0.35;
+    const unlocked = p.idx <= save.unlocked;
+    p.halo.material.opacity = unlocked ? (0.34 + Math.sin(S.t * 2 + p.idx) * 0.10) : 0.05;
+  }
+  hubCam.position.x = Math.sin(S.t * 0.12) * 2.2;
+  hubCam.position.y = Math.cos(S.t * 0.09) * 1.4;
+  hubCam.lookAt(0, 0, 0);
+  hubSunLight.position.set(0, 0, 0);
+  updateLabels();
+}
+
+const _v = new THREE.Vector3();
+function updateLabels() {
+  if (document.body.classList.contains('hubMode')) return;
+  for (const p of hubPlanets) {
+    p.group.getWorldPosition(_v);
+    _v.y -= p.sun ? 2.2 : p.level.size * 1.9;
+    _v.project(hubCam);
+    const x = (_v.x * 0.5 + 0.5) * innerWidth;
+    const y = (-_v.y * 0.5 + 0.5) * innerHeight;
+    const vis = _v.z < 1;
+    p.label.style.display = vis ? 'block' : 'none';
+    p.label.style.left = clamp(x, 52, innerWidth - 52) + 'px';
+    p.label.style.top = clamp(y, 18, innerHeight - 46) + 'px';
+  }
+}
+
+/* 点击行星 */
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+function pickPlanet(cx, cy) {
+  pointerNdc.x = (cx / innerWidth) * 2 - 1;
+  pointerNdc.y = -(cy / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNdc, hubCam);
+  const meshes = hubPlanets.map(p => p.mesh);
+  const hits = raycaster.intersectObjects(meshes, false);
+  if (hits.length) return hubPlanets.find(p => p.mesh === hits[0].object) || null;
+  // 容错：点行星标签或点偏一点也能进关
+  let best = null, bestD = 1e9;
+  const v = new THREE.Vector3();
+  for (const p of hubPlanets) {
+    v.setFromMatrixPosition(p.mesh.matrixWorld).project(hubCam);
+    const sx = (v.x * 0.5 + 0.5) * innerWidth;
+    const sy = (-v.y * 0.5 + 0.5) * innerHeight;
+    const rad = Math.max(30, (p.level.size || 0.6) * 52);
+    const d = Math.hypot(sx - cx, sy - cy);
+    if (d < rad && d < bestD) { bestD = d; best = p; }
+  }
+  return best;
+}
+
+/* ==========================================================
+   13. 体感输入
+   ========================================================== */
+const input = {
+  handX: 0, handY: 0, hasHand: false,
+  pinchCd: 0, shockCd: 0,
+  pinching: false, fistT: 0, bothT: 0,
+  mouseX: 0, mouseY: 0
+};
+
+let handLandmarker = null, camStream = null, camReady = false, lastVideoTime = -1;
+let camLoading = false, camFailed = false;
+
+async function initHand() {
+  if (camReady) return true;
+  if (camLoading) return false;
+  camLoading = true;
+  try {
+    toast(T('正在启动摄像头与手势模型…', 'Starting camera and hand model…'), 2600);
+    const CDN_LIST = [
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
+      'https://unpkg.com/@mediapipe/tasks-vision@0.10.14',
+      'https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14'
+    ];
+    let mp = null, vision = null;
+    for (const base of CDN_LIST) {
+      try {
+        mp = await import(base + '/vision_bundle.mjs');
+        vision = await mp.FilesetResolver.forVisionTasks(base + '/wasm');
+        break;
+      } catch (e) { mp = null; vision = null; }
+    }
+    if (!vision) throw new Error('MediaPipe 资源加载失败');
+    const HandLandmarker = mp.HandLandmarker;
+    handLandmarker = await HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+        delegate: 'GPU'
+      },
+      runningMode: 'VIDEO',
+      numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 960, height: 540, facingMode: 'user' }, audio: false
+    });
+    const v = $('camVideo');
+    v.srcObject = camStream;
+    await v.play();
+    $('camWrap').classList.add('show');
+    camReady = true; camLoading = false;
+    toast(T('体感已就绪 · 挥手试试', 'Motion ready · wave your hand'), 2000);
+    return true;
+  } catch (err) {
+    console.error(err);
+    camLoading = false; camFailed = true;
+    toast(T('摄像头不可用，已切到鼠标模式', 'Camera unavailable — switched to mouse mode'), 2600);
+    setMode('mouse');
+    return false;
+  }
+}
+
+const FINGER_TIPS = [8, 12, 16, 20];
+const FINGER_PIPS = [6, 10, 14, 18];
+function dist3(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z || 0) - (b.z || 0);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+function handSize(lm) { return dist3(lm[0], lm[9]) || 0.1; }
+
+function processHands(res) {
+  const ov = $('camOverlay');
+  const ctx = ov.getContext('2d');
+  if (ov.width !== 190) { ov.width = 190; ov.height = 142; }
+  ctx.clearRect(0, 0, ov.width, ov.height);
+
+  if (!res.landmarks || !res.landmarks.length) {
+    input.hasHand = false;
+    input.fistT = 0; input.bothT = 0;
+    return;
+  }
+  input.hasHand = true;
+
+  const lm = res.landmarks[0];
+  const tip = lm[8];
+  const nx = 1 - tip.x, ny = tip.y;
+  /* 手不用真伸到画面最边上：把中间 68% 的画面放大铺满全场，
+     这样贴边时不会因为手出画、关键点漂移而变迟钝 */
+  const EX = 0.16;
+  const nx2 = clamp((nx - EX) / (1 - 2 * EX), 0, 1);
+  const ny2 = clamp((ny - EX) / (1 - 2 * EX), 0, 1);
+  input.handX = (nx2 - 0.5) * worldW;
+  input.handY = (0.5 - ny2) * worldH;
+
+  // 画骨架
+  const W = ov.width, H = ov.height;
+  ctx.strokeStyle = 'rgba(140,220,255,.85)';
+  ctx.lineWidth = 1.4;
+  const conn = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+  for (const c of conn) {
+    const a = lm[c[0]], b = lm[c[1]];
+    if (!a || !b) continue;
+    ctx.beginPath();
+    ctx.moveTo((1 - a.x) * W, a.y * H);
+    ctx.lineTo((1 - b.x) * W, b.y * H);
+    ctx.stroke();
+  }
+
+  // 握拳（先算，避免握拳时误触发捏合）
+  let curled = 0;
+  for (let i = 0; i < 4; i++) {
+    const tipD = dist3(lm[FINGER_TIPS[i]], lm[0]);
+    const pipD = dist3(lm[FINGER_PIPS[i]], lm[0]);
+    if (tipD < pipD * 1.02) curled++;
+  }
+  const isFist = curled >= 4;
+
+  // 捏合（手要基本张开才算）
+  const ratio = dist3(lm[4], lm[8]) / handSize(lm);
+  if (!isFist && curled <= 1 && ratio < 0.48) {
+    if (!input.pinching) { input.pinching = true; doPinch(); }
+  } else if (ratio > 0.62) {
+    input.pinching = false;
+  }
+
+  if (isFist) {
+    input.fistT += 1 / 60;
+    if (input.fistT > 0.22 && !input.fistFired) {
+      input.fistFired = true;
+      doShock();
+    }
+  } else {
+    input.fistT = 0; input.fistFired = false;
+  }
+
+  // 双手合十
+  if (res.landmarks.length >= 2) {
+    const a = res.landmarks[0], b = res.landmarks[1];
+    const d = dist3(a[0], b[0]);
+    if (d < 0.20) {
+      input.bothT += 1 / 60;
+      if (input.bothT > 0.18 && !input.bothFired) {
+        input.bothFired = true;
+        doClear();
+      }
+    } else {
+      input.bothT = 0; input.bothFired = false;
+    }
+  } else {
+    input.bothT = 0; input.bothFired = false;
+  }
+}
+
+function detectHands(now) {
+  const v = $('camVideo');
+  if (!handLandmarker || !camReady) return;
+  if (v.readyState < 2) return;
+  if (v.currentTime === lastVideoTime) return;
+  lastVideoTime = v.currentTime;
+  try {
+    const res = handLandmarker.detectForVideo(v, now);
+    processHands(res);
+  } catch (e) {}
+}
+
+/* ==========================================================
+   14. UI
+   ========================================================== */
+function toast(msg, ms) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), ms || 1800);
+}
+
+function buildLives() {
+  const row = $('livesRow');
+  row.innerHTML = '';
+  for (let i = 0; i < L.maxLives; i++) {
+    const d = document.createElement('div');
+    d.className = 'life';
+    row.appendChild(d);
+  }
+  for (let i = L.lives; i < L.maxLives; i++) row.children[i].classList.add('gone');
+}
+
+function updateHUD() {
+  if (!L.def) return;
+  $('spName').textContent = T(L.def.name, L.def.en || L.def.name);
+  $('spIdx').textContent = T(`第 ${L.idx + 1} 关 · ${L.def.en || ''}`, `LEVEL ${L.idx + 1} · ${L.def.en || ''}`);
+  if ($('livesRow').children.length !== L.maxLives) buildLives();
+  else for (let i = 0; i < L.maxLives; i++) {
+    $('livesRow').children[i].classList.toggle('gone', i >= L.lives);
+  }
+  const s = stageOf(save.growth);
+  $('spStage').textContent = save.skinUses > 0 ? T(activeSkin().short, activeSkin().shortEn) : T('岩石', 'Rock');
+  $('spLv').textContent = `Lv.${displayLevel(save.growth)} / 100` + (save.skinUses > 0 ? T(` · 外壳 ${save.skinUses} 关`, ` · shell ${save.skinUses} lv`) : '');
+  $('growthFill').style.width = (growthProgress(save.growth) * 100).toFixed(1) + '%';
+  $('scoreVal').textContent = save.coins;
+  $('killVal').textContent = L.kills;
+  $('starVal').textContent = totalStars();
+  $('waveNow').textContent = L.wave;
+  $('waveAll').textContent = L.waveTotal;
+  $('hubStars').textContent = totalStars();
+}
+
+function updateAbility() {
+  const ab1 = $('abPinch'), ab2 = $('abShock'), ab3 = $('abClear');
+  ab1.querySelector('.cd').style.transform = `scaleY(${input.pinchCd > 0 ? 1 : 0})`;
+  const hasSonar = (save.shop.sonar || 0) > 0;
+  ab2.classList.toggle('locked', !hasSonar);
+  const cdK = hasSonar ? clamp(input.shockCd / sonarCd(), 0, 1) : 0;
+  ab2.querySelector('.cd').style.transform = `scaleY(${cdK})`;
+  ab3.classList.toggle('locked', (save.shop.clear || 0) <= 0);
+  $('clearLabel').textContent = T(`清屏 ×${save.shop.clear || 0}`, `Clear ×${save.shop.clear || 0}`);
+}
+
+function setMode(m) {
+  save.mode = m;
+  saveGame();
+  const btn = $('btnMode');
+  btn.innerHTML = bi(m === 'hand' ? '体感' : '鼠标', m === 'hand' ? 'Motion' : 'Mouse');
+  btn.classList.toggle('active', m === 'hand');
+  document.querySelectorAll('.mode').forEach(el => el.classList.toggle('sel', el.dataset.mode === m));
+}
+
+/* 商店 */
+/* 不在打波次时都能买：首页、结算页、波次间隙、暂停时 */
+function canBuy() { return !L.active || L.phase !== 'wave' || paused; }
+
+function openShop() {
+  if (S.state === 'level' && L.phase === 'wave') {
+    toast(T('战斗中不能购买，等这波结束', 'Cannot buy mid-wave — wait for it to end'), 1800);
+    return;
+  }
+  $('shopCoin').textContent = save.coins;
+  updateShopList();
+  $('shopPanel').classList.add('on');
+}
+function closeShop() { $('shopPanel').classList.remove('on'); }
+
+function updateShopList() {
+  const wrap = $('shopList');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  /* 顶部：当前外壳还剩几关 */
+  const sk = activeSkin();
+  const head = document.createElement('div');
+  head.style.cssText = 'font-size:12px;color:#8a99bd;padding:2px 4px 8px;text-align:center';
+  head.textContent = save.skinUses > 0
+    ? T(`当前外壳：${sk.name} · 还剩 ${save.skinUses} 关`, `Shell: ${sk.nameEn} · ${save.skinUses} level(s) left`)
+    : T('当前外壳：岩石外壳（默认）', 'Shell: Rock (default)');
+  wrap.appendChild(head);
+
+  SHOP_ITEMS.forEach(it => {
+    const isSkin = !!it.skin;
+    const lv = save.shop[it.id] || 0;
+    const isStack = !!it.stack;
+    const equipped = isSkin && save.skin === it.skin && save.skinUses > 0;
+    const maxed = !isSkin && lv >= it.max;
+    const cost = maxed ? 0 : it.cost(lv);
+    const row = document.createElement('div');
+    row.className = 'item';
+    if (equipped) row.style.borderColor = 'rgba(255,190,110,.6)';
+    row.innerHTML = `
+      <div class="ic">${it.icon || ""}</div>
+      <div class="txt">
+        <b>${T(it.name, it.nameEn || it.name)}${isSkin ? (equipped ? T(` · 已装备 ×${save.skinUses}`, ` · equipped ×${save.skinUses}`) : '') : (isStack ? ` ×${lv}` : (lv ? ` Lv.${lv}` : ''))}</b>
+        <p>${T(it.desc, it.descEn || it.desc)}</p>
+      </div>
+      <button class="buy" ${!isSkin && (maxed || save.coins < cost) ? 'disabled' : ''}>
+        ${maxed ? T('已满级', 'Maxed') : (isSkin ? (equipped ? T(`再买一关 ${cost}`, `1 more ${cost}`) : T(`${cost} 积分`, `${cost} pts`)) : T(cost + ' 积分', cost + ' pts'))}
+      </button>`;
+    const btn = row.querySelector('.buy');
+    btn.onclick = () => buyItem(it, cost, maxed);
+    wrap.appendChild(row);
+  });
+}
+
+function buyItem(it, cost, maxed) {
+  if (maxed) return;
+  if (!canBuy()) { toast(T('只能在波次之间购买', 'You can only buy between waves'), 1700); return; }
+  if (save.coins < cost) { toast(T('积分不够', 'Not enough points'), 1400); return; }
+  save.coins -= cost;
+  if (it.skin) {
+    /* 外壳：买一次管一关，同款再买是叠加关数 */
+    if (save.skin === it.skin) save.skinUses = (save.skinUses || 0) + 1;
+    else { save.skin = it.skin; save.skinUses = 1; }
+    buildPlayer(stageOf(save.growth), true);
+  } else {
+    save.shop[it.id] = (save.shop[it.id] || 0) + 1;
+  }
+  saveGame();
+  sfxBuy();
+  $('shopCoin').textContent = save.coins;
+  updateShopList();
+  updateHUD();
+  updateAbility();
+  toast(it.skin
+    ? T(`${it.name} 已装上 · 管 1 关`, `${it.nameEn} equipped · 1 level`)
+    : T(`${it.name} 已升级`, `${it.nameEn || it.name} upgraded`), 1500);
+}
+
+/* 结果页 */
+function setCodexMode(on) {
+  const g = $('game'), ab = $('abilityBar'), sp = $('statusPanel');
+  const v = on ? '0' : '';
+  if (g) { g.style.transition = 'opacity .4s'; g.style.opacity = v; }
+  if (ab) { ab.style.transition = 'opacity .4s'; ab.style.opacity = v; }
+  if (sp) { sp.style.transition = 'opacity .4s'; sp.style.opacity = v; }
+  document.body.classList.toggle('codex', !!on);
+}
+
+function showResult(win, star) {
+  lastResult = { win: win, star: star };
+  bgmPlay('hub');
+  const scr = $('resultScreen');
+  scr.classList.remove('hide');
+  $('resTitle').textContent = win ? T('守卫成功', 'PLANET SAVED') : T('星球陨落', 'PLANET LOST');
+  $('resTitle').style.background = win
+    ? 'linear-gradient(180deg,#fff,#ffd479 55%,#ff9f43)'
+    : 'linear-gradient(180deg,#fff,#ff7a5a 55%,#c0392b)';
+  $('resTitle').style.webkitBackgroundClip = 'text';
+  $('resSub').textContent = win
+    ? T(`${L.def.name} · 已点亮`, `${L.def.en} · cleared`)
+    : T(`${L.def.name} · 被击穿 ${L.planetHits} 次`, `${L.def.en} · breached ${L.planetHits} times`);
+  let stars = '';
+  for (let i = 0; i < 3; i++) stars += `<span class="${i < star ? '' : 'off'}">★</span>`;
+  $('resStars').innerHTML = stars;
+  $('resLives').textContent = Math.max(0, L.lives);
+  $('resKills').textContent = L.kills;
+  $('resScore').textContent = L.score;
+  $('btnResCodex').style.display = 'none';   /* 不再从结算页进科普，科普走首页链接 */
+  $('btnResCodex').onclick = () => {
+    scr.classList.add('hide');
+    setCodexMode(true);   /* 收掉游戏画面：陨石、技能环、状态栏都别压在科普页上 */
+    const _f = $('bgFrame');
+    _f.style.transform = 'scale(1)';
+    _f.style.maskImage = 'none'; _f.style.webkitMaskImage = 'none';
+    try { _f.contentWindow.postMessage({ cmd: 'reveal' }, '*'); } catch (e) {}
+    $('dock').classList.remove('hide');
+    toast(T('这颗行星的科普已解锁 · 点「返回」回星系图', 'Science page unlocked · press "Back" to return'), 3000);
+  };
+  /* 下一关：通关且后面还有关才亮，否则灰掉不能点 */
+  const nextIdx = L.idx + 1;
+  const hasNext = !!win && nextIdx < LEVELS.length && nextIdx <= save.unlocked;
+  const btnNext = $('btnResNext');
+  btnNext.disabled = !hasNext;
+  btnNext.innerHTML = hasNext
+    ? bi(`下一关 · ${LEVELS[nextIdx].name}`, `Next · ${LEVELS[nextIdx].en}`)
+    : bi('下一关', 'Next level');
+  btnNext.onclick = () => {
+    if (!hasNext) return;
+    scr.classList.add('hide');
+    startLevel(nextIdx);
+  };
+  $('btnResShop').onclick = () => openShop();
+  const btnBack = $('btnResBack');
+  btnBack.innerHTML = win ? bi('返回星系图', 'Back to map') : bi('重新挑战', 'Retry');
+  btnBack.onclick = () => {
+    scr.classList.add('hide');
+    if (win) enterHub();
+    else startLevel(L.idx);
+  };
+  updateHUD();
+}
+
+/* ==========================================================
+   15. 小行星带
+   ========================================================== */
+const belt = { active: false, t: 180, eaten: 0, score: 0, spawnT: 0 };
+
+function startBelt() {
+  if (freeStars() < 1) { toast(T('星星不够，先去打关卡', 'Not enough stars — clear some levels first'), 1800); return; }
+  save.starsSpent = (save.starsSpent || 0) + 1;
+  saveGame();
+  belt.active = true; belt.t = 180; belt.eaten = 0; belt.score = 0; belt.spawnT = 0;
+  clearEnemies();
+  bgmPlay('belt');
+
+  $('startScreen').classList.add('hide');
+  $('resultScreen').classList.add('hide');
+  $('hubTop').classList.add('hide');
+  $('hubLevels').classList.add('hide');
+  $('hubIcons').classList.add('hide');
+  $('hubHelp').classList.add('hide');
+  document.body.classList.remove('hubMode');
+  setCodexMode(false);
+  for (const p of hubPlanets) p.label.style.display = 'none';
+
+  showBackground({ file: 'asteroid-belt.html' });
+  $('beltBar').classList.add('on');
+  $('statusPanel').classList.add('hide');
+  $('abilityBar').classList.add('hide');
+  $('dock').classList.remove('hide');
+  $('btnShop').disabled = true;
+
+  L.active = false;
+  enemies.length = 0;
+  buildPlayer(stageOf(save.growth), true);
+  player.pos.set(0, -2.4); player.target.set(0, -2.4);
+  player.group.position.set(0, -2.4, 0);
+
+  S.state = 'belt';
+  toast(T('小行星带 · 180 秒自由吞食', 'Asteroid belt · 180 s of free eating'), 2200);
+}
+
+function updateBelt(dt) {
+  belt.t -= dt;
+  belt.spawnT -= dt;
+  if (belt.spawnT <= 0) {
+    belt.spawnT = 0.22;
+    /* 小行星带里都是小石头：能吃、看得见，别拿背景的碎石当星星 */
+    const pick = Math.random();
+    const type = pick < 0.45 ? 'pebble' : (pick < 0.80 ? 'debris' : 'rock');
+    const e = spawnEnemy(type, { speedMul: 0.7, scale: 1.2 });
+    const a = Math.random() * Math.PI * 2;
+    const rr = rand(3.0, 8.0);
+    e.group.position.set(player.pos.x + Math.cos(a) * rr * 1.35, player.pos.y + Math.sin(a) * rr * 0.8, 0);
+    e.pos.set(e.group.position.x, e.group.position.y);
+    /* 别让碎石往四下飞：大致朝玩家飘过来，带一点偏移，才有「张嘴就有吃的」感觉 */
+    const dx = player.pos.x - e.pos.x, dy = player.pos.y - e.pos.y;
+    const base = Math.atan2(dy, dx) + rand(-0.55, 0.55);
+    e.dir.set(Math.cos(base), Math.sin(base));
+    e.spd *= 1.35;
+    e.belt = true;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlow(0xffd479), transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, opacity: 0.68
+    }));
+    sp.scale.setScalar(e.r * 6.5);
+    e.group.add(sp);
+  }
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    e.pos.x += e.dir.x * e.spd * dt;
+    e.pos.y += e.dir.y * e.spd * dt;
+    e.mesh.rotation.x += dt * 1.2;
+    e.mesh.rotation.y += dt * 0.9;
+    updateComet(e);
+    if (Math.abs(e.pos.x) > worldW * 0.72 || Math.abs(e.pos.y) > worldH * 0.72) { removeEnemy(e, i); continue; }
+    // 注意：e.pos 是 Vector3，直接 distanceTo(Vector2) 会算出 NaN，导致永远吃不到
+    const d = Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y);
+    if (d < absorbRadius() + e.r * 0.95 + 0.06) {
+      const s = e.def.score;
+      belt.eaten++; belt.score += s;
+      save.coins += s;
+      save.growth += s * 1.2;
+      emit(e.pos.x, e.pos.y, e.def.color, 10, 4, 0.45, 0.17);
+      removeEnemy(e, i);
+      sfxAbsorb(stageOf(save.growth));
+      $('beltEat').textContent = belt.eaten;
+      $('beltScore').textContent = belt.score;
+    }
+  }
+  const m = Math.floor(Math.max(0, belt.t) / 60), s = Math.floor(Math.max(0, belt.t) % 60);
+  $('beltTime').textContent = `${m}:${String(s).padStart(2, '0')}`;
+  updateParticles(dt);
+  updateRings(dt);
+  if (belt.t <= 0) endBelt();
+}
+
+function endBelt() {
+  belt.active = false;
+  saveGame();
+  $('beltBar').classList.remove('on');
+  lastResult = { belt: true };
+  bgmPlay('hub');
+  drawBeltResult();
+}
+
+function drawBeltResult() {
+  const scr = $('resultScreen');
+  scr.classList.remove('hide');
+  $('resTitle').textContent = T('满载而归', 'GOOD HAUL');
+  $('resSub').textContent = T(`小行星带 · 吞下 ${belt.eaten} 块`, `Asteroid belt · ${belt.eaten} rocks eaten`);
+  $('resStars').innerHTML = '';
+  $('resLives').textContent = belt.eaten;
+  $('resKills').textContent = belt.score;
+  $('resScore').textContent = save.coins;
+  $('btnResCodex').style.display = 'none';
+  $('btnResNext').disabled = true;             /* 小行星带没有下一关 */
+  $('btnResNext').innerHTML = bi('下一关', 'Next level');
+  $('btnResNext').onclick = () => {};
+  $('btnResBack').innerHTML = bi('返回星系图', 'Back to map');
+  $('btnResBack').onclick = () => { scr.classList.add('hide'); enterHub(); };
+  $('btnResShop').onclick = () => openShop();   /* 小行星带直接进来的话也要能买 */
+}
+
+/* ==========================================================
+   16. 场景切换
+   ========================================================== */
+const S = { state: 'start', t: 0 };
+
+function enterHub() {
+  S.state = 'hub';
+  bgmPlay('hub');
+  L.active = false;
+  clearEnemies();
+  $('statusPanel').classList.add('hide');
+  $('abilityBar').classList.add('hide');
+  $('dock').classList.add('hide');
+  $('beltBar').classList.remove('on');
+  $('camWrap').classList.remove('show');
+  $('hubTop').classList.add('hide');
+  $('hubIcons').classList.remove('hide');
+  $('hubHelp').classList.remove('hide');
+  $('startScreen').classList.add('hide');
+  $('resultScreen').classList.add('hide');
+  $('waveTip').classList.remove('on');
+  $('btnShop').disabled = false;
+  $('btnPause').innerHTML = bi('暂停', 'Pause');
+  document.body.classList.remove('paused');
+  setCodexMode(false);
+  document.body.classList.add('hubMode');
+  closeShop();
+  // 首页直接跑原版太阳系 3D（原图 + 它自己的字），我们只留右下角两个小圆钮
+  const f = $('bgFrame');
+  f.style.transform = 'scale(1)';
+  f.style.maskImage = 'none'; f.style.webkitMaskImage = 'none';
+  const sysUrl = hubUrl();
+  const _cur = f.getAttribute('src') || '';
+  const _wantEn = save.lang === 'en';
+  const _hasEn = /[?&]lang=en(&|$)/.test(_cur);
+  if (_cur.indexOf('solar-system') < 0 || _hasEn !== _wantEn) {
+    f.classList.remove('on'); f.src = sysUrl;
+  }
+  requestAnimationFrame(() => f.classList.add('on'));
+  const st = $('bgStill'); if (st) st.classList.remove('on');
+  setTimeout(() => {
+    try { f.contentWindow.postMessage({ cmd: 'hubstate', unlocked: save.unlocked }, '*'); } catch (e) {}
+  }, 600);
+  $('hubLevels').classList.add('hide');
+  for (const p of hubPlanets) p.label.style.display = 'none';
+  refreshHubStates();
+  toast(T('直接点太阳系里的星球开打 · 也可以拖着转', 'Click a planet to fight · drag to rotate the system'), 2600);
+}
+
+/* ==========================================================
+   17. 交互绑定
+   ========================================================== */
+addEventListener('pointermove', e => {
+  if (save.mode !== 'mouse') return;
+  /* 屏幕边缘正好对应场地边缘，别再多留 4%，不然贴边时会「推不动」 */
+  const pad = edgePad();
+  const halfW = worldW * 0.5 - pad, halfH = worldH * 0.5 - pad;
+  input.mouseX = clamp((e.clientX / innerWidth - 0.5) * worldW, -halfW, halfW);
+  input.mouseY = clamp(-(e.clientY / innerHeight - 0.5) * worldH, -halfH, halfH);
+  if (S.state === 'level' || S.state === 'belt') {
+    player.target.set(input.mouseX, input.mouseY);
+  }
+}, { passive: true });
+
+addEventListener('pointerdown', e => {
+  if (e.target.closest && e.target.closest('.panel, button, .screen, #shopPanel, .chip')) return;
+  if (S.state === 'hub') {
+    const p = pickPlanet(e.clientX, e.clientY);
+    if (p) {
+      if (p.idx > save.unlocked) { toast(T('还没解锁 · 先通关前面的行星', 'Locked · clear the earlier planets first'), 1800); return; }
+      initAudio();
+      startLevel(p.idx);
+    }
+    return;
+  }
+  if (save.mode === 'mouse' && (S.state === 'level')) {
+    doPinch();
+  }
+}, { passive: true });
+
+/* 鼠标几个键都给上用场：左键单击=捏爆，左键双击=超声波，右键=清屏 */
+addEventListener('dblclick', e => {
+  if (e.target.closest && e.target.closest('.panel, button, .screen, #shopPanel, .chip')) return;
+  if (save.mode === 'mouse' && (S.state === 'level' || S.state === 'belt')) {
+    e.preventDefault();
+    doShock();
+  }
+}, { passive: false });
+
+addEventListener('contextmenu', e => {
+  if (S.state !== 'level') return;
+  if (e.target.closest && e.target.closest('.screen, #shopPanel')) return;
+  e.preventDefault();
+  if (save.mode === 'mouse') doClear();
+});
+
+addEventListener('keydown', e => {
+  if (e.key === 'q' || e.key === 'Q') doShock();
+  if (e.key === 'e' || e.key === 'E') doClear();
+  if (e.key === ' ') doPinch();
+  if (e.key === 'p' || e.key === 'P') togglePause();
+});
+
+let paused = false;
+function togglePause() {
+  if (S.state !== 'level' || !L.active) return;
+  paused = !paused;
+  document.body.classList.toggle('paused', paused);
+  $('btnPause').innerHTML = paused ? bi('继续', 'Resume') : bi('暂停', 'Pause');
+  toast(paused ? T('已暂停 · 按住背景可以拖动星球，滚轮缩放', 'Paused · drag the planet, wheel to zoom') : T('继续', 'Resume'), paused ? 2400 : 1200);
+  if (paused) { bgmMute(); openShop(); }
+  else { bgmResume(); closeShop(); }
+}
+
+$('btnPause').onclick = togglePause;
+$('btnReset').onclick = () => {
+  const f = $('bgFrame');
+  if (!f || !f.src || f.src === 'about:blank') return;
+  const u = f.src;
+  f.classList.remove('on');
+  setTimeout(() => { f.src = u; f.classList.add('on'); }, 120);
+  toast(T('视角已复位', 'View reset'), 1200);
+};
+$('btnShop').onclick = openShop;
+$('shopClose').onclick = closeShop;
+$('btnMode').onclick = async () => {
+  const next = save.mode === 'hand' ? 'mouse' : 'hand';
+  if (next === 'hand' && !camReady) {
+    const ok = await initHand();
+    if (!ok) return;
+  }
+  setMode(next);
+  toast(next === 'hand' ? T('已切到体感模式', 'Switched to motion mode') : T('已切到鼠标模式', 'Switched to mouse mode'), 1400);
+};
+$('btnCam').onclick = async () => {
+  if (camReady) {
+    $('camWrap').classList.toggle('show');
+    return;
+  }
+  const ok = await initHand();
+  if (ok) setMode('hand');
+};
+$('btnQuit').onclick = () => {
+  const inCodex = document.body.classList.contains('codex');
+  if (S.state === 'level' && L.active && !inCodex) {
+    if (!confirm('退出本关？本关进度不保留。')) return;
+  }
+  L.active = false;
+  enterHub();
+};
+$('btnBelt').onclick = () => startBelt();
+const SCI_URL = 'https://wendygreat.github.io/space-for-kids-3d/';
+$('btnScience').onclick = () => window.open(SCI_URL, '_blank');
+$('btnSciIcon').onclick = () => window.open(SCI_URL, '_blank');
+$('btnSciLink').onclick = () => window.open(SCI_URL, '_blank');
+$('btnShopIcon').onclick = () => openShop();
+$('hhToggle').onclick = () => $('hubHelp').classList.toggle('closed');
+/* 请喝奶茶弹窗：× / 点外面 / Esc 都能关 */
+(() => {
+  const dlg = $('donate-dialog'), open = $('donate-button'), close = $('donate-close');
+  if (!dlg || !open) return;
+  open.onclick = () => { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } };
+  if (close) close.onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+})();
+
+document.querySelectorAll('.mode').forEach(el => {
+  el.onclick = () => {
+    document.querySelectorAll('.mode').forEach(x => x.classList.remove('sel'));
+    el.classList.add('sel');
+    setMode(el.dataset.mode);
+  };
+});
+$('langBtn').onclick = () => applyLang(save.lang === 'en' ? 'zh' : 'en');
+applyLang(save.lang, true);
+
+/* 静音：图标跟着状态走，声音立即生效 */
+function syncSoundBtn() {
+  const b = $('soundBtn');
+  if (!b) return;
+  b.textContent = save.sound ? '🔊' : '🔇';
+  b.classList.toggle('off', !save.sound);
+  b.title = save.sound ? T('声音：开（点击静音）', 'Sound on (click to mute)') : T('声音：关（点击开启）', 'Muted (click for sound)');
+}
+$('soundBtn').onclick = () => {
+  save.sound = !save.sound;
+  saveGame();
+  syncSoundBtn();
+  if (save.sound) bgmResume(); else bgmMute();
+};
+syncSoundBtn();
+
+$('btnStart').onclick = async () => {
+  initAudio();
+  bgmPlay('hub');   /* 载入过程就有音乐，别等进首页 */
+  $('startScreen').classList.add('hide');
+  const bl = $('bootLoad'), fill = $('blFill'), tip = $('blTip');
+  bl.classList.remove('hide');
+  fill.style.width = '6%';
+  tip.innerHTML = bi('正在进入太阳系…', 'Entering the solar system…');
+  let p = 6;
+  const iv = setInterval(() => { p = Math.min(p + 5 + Math.random() * 9, 90); fill.style.width = p + '%'; }, 90);
+  setMode(save.mode);
+  if (save.mode === 'hand') {
+    tip.innerHTML = bi('正在连接摄像头…', 'Connecting camera…');
+    try {
+      await Promise.race([initHand(), new Promise(r => setTimeout(r, 6000))]);
+    } catch (e) {}
+  }
+  tip.innerHTML = bi('正在铺开星图…', 'Unfolding the star map…');
+  enterHub();
+  setTimeout(() => {
+    clearInterval(iv);
+    fill.style.width = '100%';
+    tip.innerHTML = bi('准备就绪', 'Ready');
+    setTimeout(() => bl.classList.add('hide'), 320);
+  }, 900);
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && S.state === 'level' && L.active && !paused) togglePause();
+});
+
+/* 键盘移动（鼠标模式的辅助） */
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+/* ==========================================================
+   18. 主循环
+   ========================================================== */
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // 输入 → 玩家目标
+  if (S.state === 'level' || S.state === 'belt') {
+    if (save.mode === 'hand') {
+      if (input.hasHand) player.target.set(input.handX, input.handY);
+      detectHands(performance.now());
+    } else {
+      // 键盘微调
+      const sp = 12 * dt;
+      if (keys['w'] || keys['arrowup']) player.target.y += sp;
+      if (keys['s'] || keys['arrowdown']) player.target.y -= sp;
+      if (keys['a'] || keys['arrowleft']) player.target.x -= sp;
+      if (keys['d'] || keys['arrowright']) player.target.x += sp;
+    }
+    player.target.x = clamp(player.target.x, -worldW * 0.5 + edgePad(), worldW * 0.5 - edgePad());
+    player.target.y = clamp(player.target.y, -worldH * 0.5 + edgePad(), worldH * 0.5 - edgePad());
+    pedalKey(dt);
+  }
+
+  if (S.state === 'hub') {
+    updateHub(dt);
+    if (document.body.classList.contains('hubMode')) {
+      // 首页用的是原版太阳系 3D 页，自己这套自绘星系图不画，画布清成透明让原图透出来
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+    } else {
+      renderer.setClearColor(0x04050b, 1);
+      renderer.render(hubScene, hubCam);
+    }
+  } else if (S.state === 'level') {
+    if (!paused) updateLevel(dt);
+    updateAbility();
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(lScene, lCam);
+  } else if (S.state === 'belt') {
+    /* 结算之后就不再生成/判定了，否则结果页背后还在刷分 */
+    if (!paused && belt.active) updateBelt(dt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(lScene, lCam);
+  } else {
+    renderer.setClearColor(0x04050b, 1);
+    renderer.render(hubScene, hubCam);
+  }
+}
+
+/* ==========================================================
+   19. 启动
+   ========================================================== */
+function boot() {
+  setMode(save.mode || 'mouse');
+  /* 开场就把原版太阳系挂上，省得先闪一下自绘星系图 */
+  document.body.classList.add('hubMode');
+  const _bf = $('bgFrame');
+  _bf.style.maskImage = 'none'; _bf.style.webkitMaskImage = 'none';
+  if ((_bf.getAttribute('src') || '').indexOf('solar-system') < 0) _bf.src = hubUrl();
+  _bf.classList.add('on');
+  refreshLevelChips();
+  $('hubStars').textContent = totalStars();
+  updateShopList();
+  window.__booted = true;
+  window.__loadStep && window.__loadStep('准备就绪');
+  setTimeout(() => { $('loading').classList.add('done'); }, 260);
+  setTimeout(() => { $('loading').style.display = 'none'; }, 900);
+  animate();
+}
+boot();
+window.TXZ = { enterHub, startLevel, startBelt, S, L, save, player, enemies, belt, spawnEnemy,
+  doPinch, doShock, doClear, buildPlayer, endWave, finishLevel, openShop, closeShop, togglePause,
+  startWave, updateHUD, damagePlanet, hubPick, toast,
+  audio: { bgmCur: () => bgmCur, bgmName: () => bgmName, playSfx, playBgm: bgmPlay,
+    playing: () => bgmAll.filter(a => !a.paused).length, all: () => bgmAll.length } };
+
+})();
+</script>
+</body>
+</html>
+
